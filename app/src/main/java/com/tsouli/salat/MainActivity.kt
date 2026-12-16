@@ -97,6 +97,10 @@ class MainActivity:ComponentActivity() {
                 val page=entry.arguments?.getString("page")?:""
                 val label=when {
                     page.startsWith("detail")->name(page.last().digitToInt())
+                    page=="audio"->tr("Écoute","الاستماع","Listening")
+                    page=="voices"->tr("Récitateurs","القراء","Reciters")
+                    page=="downloads"->tr("Téléchargements","التنزيلات","Downloads")
+                    page.startsWith("repeat")->tr("Répétition","التكرار","Repeat")
                     page=="marks"->tr("Marque-pages","العلامات","Bookmarks")
                     page=="search"->tr("Recherche","بحث","Search")
                     page=="goto"->tr("Aller à","انتقال إلى","Go to")
@@ -115,6 +119,10 @@ class MainActivity:ComponentActivity() {
                     Toolbar(label,{nav.popBackStack()})
                     when {
                         page=="week"||page=="month"->Timetable(p,page=="week")
+                        page=="audio"->PlayerControls(vm,p,go)
+                        page=="voices"->Voices(vm,p)
+                        page=="downloads"->Downloads(vm,p)
+                        page.startsWith("repeat")->Repeat(vm,p,page.drop(6).toInt(),go)
                         page=="readerSettings"->ReaderSettings(vm,p)
                         page.startsWith("read")->Reading(vm,p,page.drop(4).toInt(),go)
                         page=="marks"||page=="search"->SearchBook(vm,p,page=="marks",go)
@@ -188,6 +196,7 @@ class MainActivity:ComponentActivity() {
     Action(tr("Réinitialiser","إعادة الضبط","Reset"),danger=true){n=0}
     Spacer(Modifier.height(20.dp))
 }
+
 
 
 

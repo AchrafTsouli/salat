@@ -117,6 +117,7 @@ import com.tsouli.salat.R
         if(p.value("awake")=="true")window.addFlags(128)
         onDispose{window.clearFlags(128)}
     }
+    val playback by Audio.state.collectAsState()
     val state=rememberLazyListState(initialFirstVisibleItemIndex=first-1)
     var menu by remember{mutableStateOf<Verse?>(null)}
     val theme=p.value("paper","auto")
@@ -129,12 +130,19 @@ import com.tsouli.salat.R
                 val current by remember{derivedStateOf{all[state.firstVisibleItemIndex]}}
                 val pager=rememberPagerState(initialPage=all[first-1].page-1){604}
                 val visible=if(pages)all.first{it.page==pager.currentPage+1} else current
+                LaunchedEffect(playback.id){
+                    if(playback.id>0){
+                        if(pages)pager.scrollToPage(all[playback.id-1].page-1)
+                        else state.scrollToItem(playback.id-1)
+                    }
+                }
                 LaunchedEffect(visible.id){vm.save("verse",visible.id);vm.save("read-${LocalDate.now()}-${visible.page}",true)}
                 Row(Modifier.fillMaxWidth().padding(horizontal=15.dp),verticalAlignment=Alignment.CenterVertically){
                     Column(Modifier.weight(1f)){
                         Text(book.index[visible.s-1].name,style=fonts.titleMedium)
                         Text(tr("Juz","الجزء","Juz")+" "+visible.juz+" · "+tr("Hizb","الحزب","Hizb")+" "+visible.hizb+" · "+visible.page,style=fonts.bodySmall)
                     }
+                    IconButton({go("audio")}){Icon(Icons.Outlined.Headphones,tr("Écoute","الاستماع","Listening"))}
                     IconButton({go("readerSettings")}){Icon(Icons.Outlined.Settings,tr("Lecture","القراءة","Reading"))}
                     IconButton({go("marks")}){Icon(Icons.Outlined.Bookmarks,tr("Marque-pages","العلامات","Bookmarks"))}
                 }
@@ -160,11 +168,12 @@ import com.tsouli.salat.R
                                     if(p.value("bookmark${v.id}")!="")Icon(Icons.Outlined.Bookmark,null)
                                     IconButton({menu=v}){Icon(Icons.Outlined.MoreHoriz,tr("Options","خيارات","Options"))}
                                 }
-                                Hafs(v.text,size)
+                                if(playback.id==v.id)Surface(color=colors.primaryContainer){Hafs(v.text,size)}else Hafs(v.text,size)
                             }
                         }
                     }
                 }
+                PlayerControls(vm,p,go,true)
                 Source()
             }
         }
@@ -180,6 +189,8 @@ import com.tsouli.salat.R
                     }
                 }
                 if(p.value(key)!="")Action(tr("Retirer","إزالة","Remove"),soft=true){vm.save(key,"");menu=null}
+                Item(Icons.Outlined.Headphones,tr("Écouter ici","استمع من هنا","Play here"),click={Audio.command(ctx,"play",v.id,p.voice());menu=null})
+                Item(Icons.Outlined.Repeat,tr("Répéter","تكرار","Repeat"),click={menu=null;go("repeat${v.id}")})
                 Item(Icons.Outlined.ContentCopy,tr("Copier","نسخ","Copy"),click={
                     ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(v.ref,v.text+"\n"+v.ref+" · Tanzil Project · https://tanzil.net"))
                     menu=null
@@ -205,4 +216,5 @@ private fun shareVerse(ctx:Context,v:Verse) {
     val uri=androidx.core.content.FileProvider.getUriForFile(ctx,"com.tsouli.salat.files",file)
     ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM,uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),null))
 }
+
 

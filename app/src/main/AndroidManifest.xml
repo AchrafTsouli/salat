@@ -9,6 +9,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application android:name=".Salat" android:allowBackup="false" android:label="Salat"
         android:theme="@android:style/Theme.Material.Light.NoActionBar" android:supportsRtl="true">
         <provider android:name="androidx.core.content.FileProvider" android:authorities="com.tsouli.salat.files" android:exported="false" android:grantUriPermissions="true">
@@ -20,6 +21,9 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/next"/>
         </receiver>
+        <service android:name=".feature.Recitation" android:foregroundServiceType="mediaPlayback" android:exported="false">
+            <intent-filter><action android:name="androidx.media3.session.MediaSessionService"/></intent-filter>
+        </service>
         <service android:name=".scheduling.AdhanService" android:foregroundServiceType="mediaPlayback" android:exported="false"/>
         <receiver android:name=".scheduling.AlarmReceiver" android:exported="false">
             <intent-filter>
@@ -38,6 +42,7 @@
         </activity>
     </application>
 </manifest>
+
 
 
 

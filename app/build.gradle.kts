@@ -32,6 +32,8 @@ android {
 kotlin { jvmToolchain(17) }
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 dependencies {
+    implementation("androidx.media3:media3-exoplayer:1.6.1")
+    implementation("androidx.media3:media3-session:1.6.1")
     implementation(project(":prayer-engine"))
     implementation(platform("androidx.compose:compose-bom:2025.04.01"))
     implementation("androidx.compose.material3:material3")
@@ -49,3 +51,4 @@ dependencies {
     ksp("com.google.dagger:hilt-compiler:2.56.2")
     testImplementation(kotlin("test"))
 }
+
