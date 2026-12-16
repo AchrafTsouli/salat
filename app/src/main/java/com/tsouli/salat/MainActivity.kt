@@ -42,7 +42,7 @@ class MainActivity:ComponentActivity() {
                     }
                 }
                 val playing by AdhanService.playing.collectAsState()
-                LaunchedEffect(p){kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){Planner.sync(applicationContext,p);com.tsouli.salat.widget.refreshWidget(applicationContext)}}
+                LaunchedEffect(p.asMap().filterKeys{!it.name.startsWith("read")&&!it.name.startsWith("bookmark")&&it.name!="verse"}){kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){Planner.sync(applicationContext,p);com.tsouli.salat.widget.refreshWidget(applicationContext)}}
                 if(playing!=null)Ringing(playing!!)
                 else if(p.value("setup")!="true") Welcome(vm,p) else {Gps(vm,p,true); SalatRoot(vm)}
             }
@@ -79,6 +79,7 @@ class MainActivity:ComponentActivity() {
                         when(i) {
                             0->Home(vm,p,go)
                             1->Days(vm,p,go)
+                            2->Index(vm,p,go)
                             4->Page {
                                 Panel {
                                     Item(Icons.Outlined.LocationOn,tr("Lieu et méthode","الموقع والحساب","Location and method"),click={go("place")})
@@ -96,6 +97,10 @@ class MainActivity:ComponentActivity() {
                 val page=entry.arguments?.getString("page")?:""
                 val label=when {
                     page.startsWith("detail")->name(page.last().digitToInt())
+                    page=="marks"->tr("Marque-pages","العلامات","Bookmarks")
+                    page=="search"->tr("Recherche","بحث","Search")
+                    page=="goto"->tr("Aller à","انتقال إلى","Go to")
+                    page.startsWith("read")->tr("Lecture","القراءة","Reading")
                     page=="settings"->tr("Réglages","الإعدادات","Settings")
                     page=="silence"->tr("Silence","الوضع الصامت","Silence")
                     page.startsWith("sound")->tr("Son de l’adhan","صوت الأذان","Adhan sound")
@@ -110,6 +115,10 @@ class MainActivity:ComponentActivity() {
                     Toolbar(label,{nav.popBackStack()})
                     when {
                         page=="week"||page=="month"->Timetable(p,page=="week")
+                        page=="readerSettings"->ReaderSettings(vm,p)
+                        page.startsWith("read")->Reading(vm,p,page.drop(4).toInt(),go)
+                        page=="marks"||page=="search"->SearchBook(vm,p,page=="marks",go)
+                        page=="goto"->Jump(vm,go)
                         page=="silence"->SilentMode(vm,p)
                         page.startsWith("sound")->Sound(vm,p,page.last().digitToInt())
                         page=="status"->Permissions(go)
@@ -179,6 +188,7 @@ class MainActivity:ComponentActivity() {
     Action(tr("Réinitialiser","إعادة الضبط","Reset"),danger=true){n=0}
     Spacer(Modifier.height(20.dp))
 }
+
 
 
 
