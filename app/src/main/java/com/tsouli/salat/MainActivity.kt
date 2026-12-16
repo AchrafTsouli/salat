@@ -92,6 +92,8 @@ class MainActivity:ComponentActivity() {
                 val page=entry.arguments?.getString("page")?:""
                 val label=when {
                     page.startsWith("detail")->name(page.last().digitToInt())
+                    page=="qibla"->tr("Qibla","القبلة","Qibla")
+                    page=="calibrate"->tr("Calibration","المعايرة","Calibration")
                     page=="place"->tr("Lieu et méthode","الموقع والحساب","Location and method")
                     page=="week"||page=="month"->tr("Horaires","المواقيت","Times")
                     else->tr("Plus","المزيد","More")
@@ -100,6 +102,8 @@ class MainActivity:ComponentActivity() {
                     Toolbar(label,{nav.popBackStack()})
                     when {
                         page=="week"||page=="month"->Timetable(p,page=="week")
+                        page=="qibla"->Compass(p,go)
+                        page=="calibrate"->Calibration()
                         page=="place"->PlaceOptions(vm,p)
                         page.startsWith("detail")->Detail(vm,p,page.last().digitToInt(),go)
                         page=="samples"->Page { Samples(vm) }
@@ -162,5 +166,6 @@ class MainActivity:ComponentActivity() {
     Action(tr("Réinitialiser","إعادة الضبط","Reset"),danger=true){n=0}
     Spacer(Modifier.height(20.dp))
 }
+
 
 

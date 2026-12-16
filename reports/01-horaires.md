@@ -12,3 +12,5 @@ Le script `python data-tools/habous.py` reconstruit les 644 lignes du fichier de
 La bibliothèque Batoul Apps adhan2 0.0.5 est sous licence MIT. La version 0.0.7 requiert une version de Kotlin plus récente que celle du projet.
 
 Tests sur S25 réussis pour le lancement, [l’accueil](private/horaires-home.png), [le jour](private/horaires-day.png), [le détail de l’Asr](private/horaires-detail.png), la semaine et le mois. Les six heures du 16 décembre à Casablanca concordent. Le partage externe reste non déclenché. Les réglages d’alerte sont mémorisés, leur programmation ne fait pas partie de ce lot.
+
+Boussole Android testée en [français](private/qibla-fr.png) et [arabe](private/qibla-ar.png) pour Casablanca. Direction de 93,7° et distance de 4 824 km. [Animation de calibration](private/calibration.png) ouverte. La vibration à l’alignement nécessite une rotation physique du téléphone et reste à vérifier.
