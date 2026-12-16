@@ -155,12 +155,47 @@ import com.tsouli.salat.R
                     IconButton({go("marks")}){Icon(Icons.Outlined.Bookmarks,tr("Marque-pages","العلامات","Bookmarks"))}
                 }
                 if(pages) CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl){
+                    val frameGold = Color(0xffbe9858)
                     HorizontalPager(pager,Modifier.weight(1f)){j->
-                        val verses=remember(j){all.filter{it.page==j+1}}
-                        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-                            verses.forEach { v->
-                                if(v.n==1)Ornament(book.index[v.s-1].name)
-                                Column(Modifier.clickable{menu=v}){Hafs(v.text,size);Pill(v.ref)}
+                        val pageNum = j + 1
+                        val verses=remember(j){all.filter{it.page==pageNum}}
+                        val isLeft = pageNum % 2 == 0
+                        Surface(
+                            Modifier.fillMaxSize().padding(horizontal=12.dp, vertical=6.dp)
+                                .border(1.5.dp, frameGold, RoundedCornerShape(10.dp)),
+                            shape=RoundedCornerShape(10.dp),
+                            color=colors.surface
+                        ) {
+                            Column(
+                                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=18.dp, vertical=16.dp),
+                                verticalArrangement=Arrangement.spacedBy(8.dp)
+                            ) {
+                                verses.forEach { v->
+                                    if(v.n==1) {
+                                        Ornament(book.index[v.s-1].name)
+                                    }
+                                    Column(
+                                        Modifier.fillMaxWidth()
+                                            .background(if(playback.id==v.id) colors.primaryContainer else Color.Transparent, RoundedCornerShape(8.dp))
+                                            .clickable{menu=v}
+                                            .padding(vertical=4.dp)
+                                    ) {
+                                        Hafs(v.text + " ﴿${v.n}﴾", size)
+                                        if(v.sajda) {
+                                            Box(Modifier.fillMaxWidth(), Alignment.Center) {
+                                                Pill(tr("Sajda · ${v.ref}","سجدة · ${v.ref}","Sajda · ${v.ref}"), true)
+                                            }
+                                        }
+                                    }
+                                }
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    "$pageNum",
+                                    Modifier.fillMaxWidth(),
+                                    textAlign=TextAlign.Center,
+                                    style=fonts.titleSmall,
+                                    color=colors.primary
+                                )
                             }
                         }
                     }

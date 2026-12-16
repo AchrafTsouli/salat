@@ -37,37 +37,50 @@ private suspend fun fetchNearbyMosques(lat:Double, lon:Double):List<MosqueItem> 
     // Round coordinates to 3 decimals (~110 m) so exact user location never leaves the phone
     val rLat = (lat * 1000.0).roundToInt() / 1000.0
     val rLon = (lon * 1000.0).roundToInt() / 1000.0
-    val query = "[out:json][timeout:15];(node[\"amenity\"=\"place_of_worship\"][\"religion\"=\"muslim\"](around:3000,$rLat,$rLon);way[\"amenity\"=\"place_of_worship\"][\"religion\"=\"muslim\"](around:3000,$rLat,$rLon););out center 25;"
-    val conn = URL("https://overpass-api.de/api/interpreter").openConnection() as HttpURLConnection
-    conn.requestMethod = "POST"
-    conn.connectTimeout = 15000
-    conn.readTimeout = 20000
-    conn.doOutput = true
-    conn.setRequestProperty("User-Agent", "SalatPersonalApp/1.0 (OpenStreetMap Overpass)")
-    conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
-    try {
-        conn.outputStream.use { it.write(("data=" + URLEncoder.encode(query, "UTF-8")).toByteArray()) }
-        check(conn.responseCode == 200) { "HTTP ${conn.responseCode}" }
-        val body = conn.inputStream.bufferedReader().use { it.readText() }
-        val elements = JSONObject(body).getJSONArray("elements")
-        val origin = Place(0, "", "", lat, lon)
-        val result = mutableListOf<MosqueItem>()
-        for (i in 0 until elements.length()) {
-            val el = elements.getJSONObject(i)
-            val mLat = if (el.has("lat")) el.getDouble("lat") else el.optJSONObject("center")?.optDouble("lat") ?: continue
-            val mLon = if (el.has("lon")) el.getDouble("lon") else el.optJSONObject("center")?.optDouble("lon") ?: continue
-            val tags = el.optJSONObject("tags")
-            val mName = tags?.optString("name:fr")?.takeIf { it.isNotBlank() }
-                ?: tags?.optString("name")?.takeIf { it.isNotBlank() }
-                ?: tags?.optString("name:ar")?.takeIf { it.isNotBlank() }
-                ?: "Mosquée"
-            val dist = origin.direction(mLat, mLon).km
-            result.add(MosqueItem(mName, mLat, mLon, dist))
+    val query = "[out:json][timeout:12];(node[\"amenity\"=\"place_of_worship\"][\"religion\"=\"muslim\"](around:3000,$rLat,$rLon);way[\"amenity\"=\"place_of_worship\"][\"religion\"=\"muslim\"](around:3000,$rLat,$rLon););out center 25;"
+    val endpoints = listOf(
+        "https://overpass-api.de/api/interpreter",
+        "https://overpass.kumi.systems/api/interpreter"
+    )
+    var lastError: Throwable? = null
+    for (endpoint in endpoints) {
+        val conn = URL(endpoint).openConnection() as HttpURLConnection
+        conn.requestMethod = "POST"
+        conn.connectTimeout = 10000
+        conn.readTimeout = 15000
+        conn.doOutput = true
+        conn.setRequestProperty("User-Agent", "SalatPersonalApp/1.0 (OpenStreetMap Overpass)")
+        conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+        try {
+            conn.outputStream.use { it.write(("data=" + URLEncoder.encode(query, "UTF-8")).toByteArray()) }
+            if (conn.responseCode != 200) {
+                lastError = IllegalStateException("HTTP ${conn.responseCode}")
+                continue
+            }
+            val body = conn.inputStream.bufferedReader().use { it.readText() }
+            val elements = JSONObject(body).getJSONArray("elements")
+            val origin = Place(0, "", "", lat, lon)
+            val result = mutableListOf<MosqueItem>()
+            for (i in 0 until elements.length()) {
+                val el = elements.getJSONObject(i)
+                val mLat = if (el.has("lat")) el.getDouble("lat") else el.optJSONObject("center")?.optDouble("lat") ?: continue
+                val mLon = if (el.has("lon")) el.getDouble("lon") else el.optJSONObject("center")?.optDouble("lon") ?: continue
+                val tags = el.optJSONObject("tags")
+                val mName = tags?.optString("name:fr")?.takeIf { it.isNotBlank() }
+                    ?: tags?.optString("name")?.takeIf { it.isNotBlank() }
+                    ?: tags?.optString("name:ar")?.takeIf { it.isNotBlank() }
+                    ?: "Mosquée"
+                val dist = origin.direction(mLat, mLon).km
+                result.add(MosqueItem(mName, mLat, mLon, dist))
+            }
+            return@withContext result.distinctBy { "${it.name}-${(it.lat * 1000).roundToInt()}" }.sortedBy { it.distanceKm }
+        } catch (e: Throwable) {
+            lastError = e
+        } finally {
+            conn.disconnect()
         }
-        result.distinctBy { "${it.name}-${(it.lat * 1000).roundToInt()}" }.sortedBy { it.distanceKm }
-    } finally {
-        conn.disconnect()
     }
+    throw (lastError ?: IllegalStateException("Overpass unavailable"))
 }
 
 // 9.2 Nearby Mosques (OpenStreetMap Overpass API)
