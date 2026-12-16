@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import org.json.JSONArray
 import org.json.JSONObject
+import androidx.room.withTransaction
 
 // 10.4 Reminders Settings Screen
 @Composable fun RemindersScreen(vm:PreferencesModel, p:Preferences, go:(String)->Unit) {
@@ -234,56 +235,77 @@ private suspend fun buildBackupJson(prefs: Preferences, db: SalatDb): String {
     return root.toString(2)
 }
 
+/**
+ * First preference that would crash the app if restored (prayer times read these with toInt(),
+ * toDouble() or ZoneId.of() at every launch), or null when all of them are usable.
+ */
+internal fun invalidBackupPreference(prefs: Map<String, String>): String? {
+    val gps = prefs["city"] == "gps"
+    for ((k, v) in prefs) {
+        val ok = when {
+            k == "lat" -> (v.isEmpty() && !gps) || v.toDoubleOrNull()?.let { it in -90.0..90.0 } == true
+            k == "lon" -> (v.isEmpty() && !gps) || v.toDoubleOrNull()?.let { it in -180.0..180.0 } == true
+            k == "zone" -> runCatching { java.time.ZoneId.of(v) }.isSuccess
+            k in setOf("shift", "loops", "gap", "size", "verse") || Regex("adj\\d+").matches(k) -> v.toIntOrNull() != null
+            k in setOf("duration", "fridayDuration") || Regex("lead\\d+").matches(k) -> v.toLongOrNull() != null
+            Regex("volume\\d+").matches(k) -> v.toFloatOrNull() != null
+            else -> true
+        }
+        if (!ok) return k
+    }
+    if (gps && (prefs["lat"].isNullOrEmpty() || prefs["lon"].isNullOrEmpty())) return "lat/lon"
+    return null
+}
+
+/**
+ * Restores a backup all or nothing: the whole file is read and checked first, the database is
+ * written in one transaction, and the preferences last. A bad file changes nothing.
+ */
 private suspend fun restoreBackupJson(raw: String, store: androidx.datastore.core.DataStore<Preferences>, db: SalatDb): Int {
     val root = JSONObject(raw)
     require(root.optString("app") == "com.tsouli.salat") { "Invalid backup file" }
-    var count = 0
+    val prefs = LinkedHashMap<String, String>()
     root.optJSONObject("preferences")?.let { po ->
-        store.edit { mp ->
-            val keys = po.keys()
-            while (keys.hasNext()) {
-                val k = keys.next()
-                // Never auto-enable regular alarms on restore unless user explicitly toggles them
-                if (k == "enabled") continue
-                mp[stringPreferencesKey(k)] = po.getString(k)
-                count++
-            }
+        val keys = po.keys()
+        while (keys.hasNext()) {
+            val k = keys.next()
+            // Never auto-enable regular alarms on restore unless user explicitly toggles them
+            if (k == "enabled") continue
+            prefs[k] = po.getString(k)
         }
     }
-    root.optJSONArray("prayer_log")?.let { arr ->
-        for (i in 0 until arr.length()) { val o = arr.getJSONObject(i); db.logs().save(PrayerLog(o.getString("date"), o.getInt("prayer"), o.getString("status"))); count++ }
+    invalidBackupPreference(prefs)?.let { throw IllegalArgumentException("Invalid backup file ($it)") }
+
+    fun <T> rows(name: String, read: (JSONObject) -> T): List<T> =
+        root.optJSONArray(name)?.let { arr -> List(arr.length()) { read(arr.getJSONObject(it)) } } ?: emptyList()
+    val prayerLogs = rows("prayer_log") { PrayerLog(it.getString("date"), it.getInt("prayer"), it.getString("status")) }
+    val dhikrProgress = rows("dhikr_progress") { DhikrProgress(it.getString("date"), it.getInt("groupId"), it.getInt("entryId"), it.getInt("count")) }
+    val favorites = root.optJSONArray("dhikr_favorite")?.let { arr -> List(arr.length()) { DhikrFavorite(arr.getInt(it)) } } ?: emptyList()
+    val tasbih = rows("tasbih_session") { TasbihSession(it.getString("date"), it.getInt("count")) }
+    val fasts = rows("fast_log") { FastLog(it.getString("date"), it.getString("kind"), it.getString("status"), it.optBoolean("tarawih", false)) }
+    val qada = rows("qada_counter") { QadaCounter(it.getInt("prayer"), it.getInt("count")) }
+    val khatm = root.optJSONObject("khatm_plan")?.let { KhatmPlan(1, it.getString("startDate"), it.getString("endDate"), it.getInt("currentPage"), it.optBoolean("reminderEnabled", false)) }
+    val hifz = rows("hifz_item") { HifzItem(it.getInt("verseId"), it.getInt("surah"), it.getInt("ayah"), it.getInt("level"), it.getString("nextReview")) }
+    val bookmarks = rows("bookmark") { Bookmark(it.getInt("verseId"), it.getInt("color"), it.getString("date")) }
+    val position = root.optJSONObject("reading_position")?.let { ReadingPosition(1, it.getInt("verseId"), it.optLong("updatedAt", System.currentTimeMillis())) }
+    val readingLogs = rows("reading_log") { ReadingLog(it.getString("date"), it.getInt("page")) }
+
+    db.withTransaction {
+        prayerLogs.forEach { db.logs().save(it) }
+        dhikrProgress.forEach { db.dhikr().saveProgress(it) }
+        favorites.forEach { db.dhikr().addFavorite(it) }
+        tasbih.forEach { db.tasbih().save(it) }
+        fasts.forEach { db.fasts().save(it) }
+        qada.forEach { db.qada().save(it) }
+        khatm?.let { db.khatm().save(it) }
+        hifz.forEach { db.hifz().save(it) }
+        bookmarks.forEach { db.quranUser().saveBookmark(it) }
+        position?.let { db.quranUser().savePosition(it) }
+        readingLogs.forEach { db.quranUser().saveReadingLog(it) }
     }
-    root.optJSONArray("dhikr_progress")?.let { arr ->
-        for (i in 0 until arr.length()) { val o = arr.getJSONObject(i); db.dhikr().saveProgress(DhikrProgress(o.getString("date"), o.getInt("groupId"), o.getInt("entryId"), o.getInt("count"))); count++ }
-    }
-    root.optJSONArray("dhikr_favorite")?.let { arr ->
-        for (i in 0 until arr.length()) { db.dhikr().addFavorite(DhikrFavorite(arr.getInt(i))); count++ }
-    }
-    root.optJSONArray("tasbih_session")?.let { arr ->
-        for (i in 0 until arr.length()) { val o = arr.getJSONObject(i); db.tasbih().save(TasbihSession(o.getString("date"), o.getInt("count"))); count++ }
-    }
-    root.optJSONArray("fast_log")?.let { arr ->
-        for (i in 0 until arr.length()) { val o = arr.getJSONObject(i); db.fasts().save(FastLog(o.getString("date"), o.getString("kind"), o.getString("status"), o.optBoolean("tarawih", false))); count++ }
-    }
-    root.optJSONArray("qada_counter")?.let { arr ->
-        for (i in 0 until arr.length()) { val o = arr.getJSONObject(i); db.qada().save(QadaCounter(o.getInt("prayer"), o.getInt("count"))); count++ }
-    }
-    root.optJSONObject("khatm_plan")?.let { o ->
-        db.khatm().save(KhatmPlan(1, o.getString("startDate"), o.getString("endDate"), o.getInt("currentPage"), o.optBoolean("reminderEnabled", false))); count++
-    }
-    root.optJSONArray("hifz_item")?.let { arr ->
-        for (i in 0 until arr.length()) { val o = arr.getJSONObject(i); db.hifz().save(HifzItem(o.getInt("verseId"), o.getInt("surah"), o.getInt("ayah"), o.getInt("level"), o.getString("nextReview"))); count++ }
-    }
-    root.optJSONArray("bookmark")?.let { arr ->
-        for (i in 0 until arr.length()) { val o = arr.getJSONObject(i); db.quranUser().saveBookmark(Bookmark(o.getInt("verseId"), o.getInt("color"), o.getString("date"))); count++ }
-    }
-    root.optJSONObject("reading_position")?.let { o ->
-        db.quranUser().savePosition(ReadingPosition(1, o.getInt("verseId"), o.optLong("updatedAt", System.currentTimeMillis()))); count++
-    }
-    root.optJSONArray("reading_log")?.let { arr ->
-        for (i in 0 until arr.length()) { val o = arr.getJSONObject(i); db.quranUser().saveReadingLog(ReadingLog(o.getString("date"), o.getInt("page"))); count++ }
-    }
-    return count
+    if (prefs.isNotEmpty()) store.edit { mp -> prefs.forEach { (k, v) -> mp[stringPreferencesKey(k)] = v } }
+    return prefs.size + prayerLogs.size + dhikrProgress.size + favorites.size + tasbih.size + fasts.size + qada.size +
+        (if (khatm != null) 1 else 0) + hifz.size + bookmarks.size + (if (position != null) 1 else 0) + readingLogs.size
 }
 
 // 10.8 About & Licenses Screen
