@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.*
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -172,7 +173,7 @@ private fun Context.settings(action:String,pkg:Boolean=true) {
                         TextButton({page=3}){Text(tr("Passer","تخطي","Skip"))}
                     }
                     Hero(Sky.entries[page*2]){
-                        Icon(listOf(Icons.Outlined.WbSunny,Icons.Outlined.MenuBook,Icons.Outlined.NightsStay)[page],null,Modifier.size(58.dp))
+                        Icon(listOf(Icons.Outlined.WbSunny,Icons.AutoMirrored.Outlined.MenuBook,Icons.Outlined.NightsStay)[page],null,Modifier.size(58.dp))
                     }
                     Text(listOf(tr("Chaque prière à son heure","كل صلاة في وقتها","Every prayer on time"),
                         tr("Le Coran avec vous","القرآن معك","Quran on the go"),tr("Un instant pour le dhikr","وقت للذكر","A moment for dhikr"))[page],style=fonts.headlineLarge)

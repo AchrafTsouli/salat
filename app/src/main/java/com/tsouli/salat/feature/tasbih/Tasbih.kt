@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.*
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.text.style.TextAlign
@@ -202,7 +203,7 @@ object TasbihOps {
                         modifier = Modifier.size(52.dp),
                         colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = extras.track, contentColor = colors.onSurface)
                     ) {
-                        Icon(Icons.Outlined.List, tr("Séquences et historique","التسلسلات والسجل","Sequences & history"))
+                        Icon(Icons.AutoMirrored.Outlined.List, tr("Séquences et historique","التسلسلات والسجل","Sequences & history"))
                     }
                 }
                 Panel(Modifier.clickable { go("tasbihHistory") }) {

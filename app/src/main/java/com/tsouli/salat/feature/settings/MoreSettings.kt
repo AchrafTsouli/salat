@@ -21,6 +21,8 @@ import androidx.compose.foundation.shape.*
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
@@ -52,7 +54,7 @@ import androidx.room.withTransaction
             Toggle(vm, p, "khatmReminder", tr("Khatm quotidien","ورد الختمة اليومي","Daily Khatm reminder"))
         }
         Panel {
-            Item(Icons.Outlined.VolumeOff, tr("Silence pendant la prière","الوضع الصامت أثناء الصلاة","Silence during prayer"), click = { go("silence") })
+            Item(Icons.AutoMirrored.Outlined.VolumeOff, tr("Silence pendant la prière","الوضع الصامت أثناء الصلاة","Silence during prayer"), click = { go("silence") })
             Item(Icons.Outlined.Shield, tr("État du système","حالة النظام","System status"), click = { go("status") })
         }
     }
@@ -323,7 +325,7 @@ private suspend fun restoreBackupJson(raw: String, store: androidx.datastore.cor
 
         Text(tr("Sources religieuses et licences","المصادر الشرعية والتراخيص","Religious sources & licenses"), style = fonts.titleMedium)
         Panel {
-            Item(Icons.Outlined.MenuBook, "Tanzil.net (Uthmani 1.1)", tr("Texte coranique · CC BY 3.0 (sans modification)","النص القرآني · CC BY 3.0","Quran text · CC BY 3.0"), click = { openUrl("https://tanzil.net/") })
+            Item(Icons.AutoMirrored.Outlined.MenuBook, "Tanzil.net (Uthmani 1.1)", tr("Texte coranique · CC BY 3.0 (sans modification)","النص القرآني · CC BY 3.0","Quran text · CC BY 3.0"), click = { openUrl("https://tanzil.net/") })
             Item(Icons.Outlined.TextFields, "KFGQPC Warsh 3.0 & Hafs 3.0", tr("Complexe du Roi Fahd · Mushaf 604 pages (15 lignes/page), usage non commercial","مجمع الملك فهد · مصحف ورش وحفص 604 صفحة","King Fahd Complex · 604-page Warsh & Hafs Mushaf, non-commercial"), click = { openUrl("https://qurancomplex.gov.sa/fonts/warsh") })
             Item(Icons.Outlined.AutoStories, "Al-Tafsir al-Muyassar", tr("Complexe du Roi Fahd (via QuranEnc)","مجمع الملك فهد (عبر QuranEnc)","King Fahd Complex (via QuranEnc)"), click = { openUrl("https://quranenc.com/en/browse/arabic_moyassar") })
             Item(Icons.Outlined.NightsStay, "Hisn al-Muslim (حصن المسلم)", tr("Saʿid al-Qahtani · binwahaf.com (usage personnel)","سعيد القحطاني · binwahaf.com","Sa'id al-Qahtani · binwahaf.com"), click = { openUrl("https://binwahaf.com/") })
