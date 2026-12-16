@@ -49,8 +49,9 @@ import androidx.compose.ui.unit.*
         listOf(68, 73, 74, 75).flatMap { HisnData.byCategory(ctx, it) }
     }
 
-    // Khatm progress (pages read during Ramadan / total 604)
-    val khatmPages = p.asMap().keys.count { it.name.startsWith("read-") }.coerceAtMost(604)
+    // Khatm progress (pages read from Room reading_log / total 604)
+    val readingLogs by remember { vm.db.quranUser().readingLogs() }.collectAsState(emptyList())
+    val khatmPages = readingLogs.map { it.page }.distinct().size.coerceAtMost(604)
     val zakatFitrKey = "zakat_fitr_${status.hijriYear}"
 
     Page {
@@ -148,7 +149,7 @@ import androidx.compose.ui.unit.*
         }
 
         // Ramadan Khatm plan (G7)
-        Panel(Modifier.clickable { go("quran") }) {
+        Panel(Modifier.clickable { go("khatm") }) {
             PairLine(tr("Khatm spécial Ramadan","ختمة رمضان","Ramadan Khatm"), "\u2066$khatmPages / 604\u2069")
             LinearProgressIndicator({ khatmPages / 604f }, Modifier.fillMaxWidth())
             Text(tr("Objectif : 20 pages par jour (1 juz).","الهدف: 20 صفحة يومياً (جزء واحد).","Goal: 20 pages per day (1 juz)."), style = fonts.bodySmall, color = colors.onSurfaceVariant)

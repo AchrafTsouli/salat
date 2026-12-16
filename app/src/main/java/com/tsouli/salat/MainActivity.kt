@@ -7,6 +7,7 @@ import androidx.activity.*
 import androidx.activity.compose.setContent
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.*
+import com.tsouli.salat.core.database.*
 import com.tsouli.salat.core.datastore.*
 import com.tsouli.salat.core.designsystem.*
 import dagger.hilt.android.AndroidEntryPoint
@@ -49,7 +50,8 @@ class MainActivity:ComponentActivity() {
                     }
                 }
                 val playing by AdhanService.playing.collectAsState()
-                LaunchedEffect(p.asMap().filterKeys{!it.name.startsWith("dhikr-")&&!it.name.startsWith("tasbih_")&&!it.name.startsWith("fav")&&!it.name.startsWith("read")&&!it.name.startsWith("bookmark")&&it.name!="verse"}){kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){Planner.sync(applicationContext,p);com.tsouli.salat.widget.refreshWidget(applicationContext)}}
+                LaunchedEffect(Unit) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.tsouli.salat.core.database.migrateQuranDataStoreToRoom(applicationContext.preferences, vm.db) } }
+                LaunchedEffect(p.asMap().filterKeys{!it.name.startsWith("dhikr-")&&!it.name.startsWith("tasbih_")&&!it.name.startsWith("fav")&&!it.name.startsWith("read")&&!it.name.startsWith("bookmark")&&it.name!="verse"&&it.name!="migrated_quran_room"}){kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){Planner.sync(applicationContext,p);com.tsouli.salat.widget.refreshWidget(applicationContext)}}
                 if(playing!=null)Ringing(playing!!)
                 else if(p.value("setup")!="true") Welcome(vm,p) else {Gps(vm,p,true); SalatRoot(vm, pendingRoute)}
             }
@@ -125,6 +127,12 @@ class MainActivity:ComponentActivity() {
                     page=="converter"->tr("Convertir une date","تحويل التاريخ","Date converter")
                     page=="ramadan"->tr("Ramadan","رمضان","Ramadan")
                     page=="fasting"->tr("Mes jeûnes","صيامي","My fasts")
+                    page=="prayerTracking"->tr("Suivi des prières","متابعة الصلوات","Prayer tracking")
+                    page=="prayerStats"->tr("Statistiques","الإحصائيات","Statistics")
+                    page=="qada"->tr("Rattrapage (qada)","قضاء الصلاة","Make-up (Qada)")
+                    page=="travel"->tr("Mode voyage","وضع السفر","Travel mode")
+                    page=="khatm"->tr("Plan de khatm","خطة الختم","Khatm plan")
+                    page=="hifz"->tr("Mémorisation (hifz)","الحفظ والمراجعة","Memorization (Hifz)")
                     page=="audio"->tr("Écoute","الاستماع","Listening")
                     page=="voices"->tr("Récitateurs","القراء","Reciters")
                     page=="downloads"->tr("Téléchargements","التنزيلات","Downloads")
@@ -156,6 +164,12 @@ class MainActivity:ComponentActivity() {
                         page=="converter"->ConverterScreen(p,go)
                         page=="ramadan"->RamadanScreen(vm,p,go)
                         page=="fasting"->FastingTrackerScreen(vm,p)
+                        page=="prayerTracking"->PrayerTrackingScreen(vm,p,go)
+                        page=="prayerStats"->PrayerStatsScreen(vm)
+                        page=="qada"->QadaScreen(vm)
+                        page=="travel"->TravelModeScreen(vm,p)
+                        page=="khatm"->KhatmScreen(vm,p,go)
+                        page=="hifz"->HifzScreen(vm)
                         page=="audio"->PlayerControls(vm,p,go)
                         page=="voices"->Voices(vm,p)
                         page=="downloads"->Downloads(vm,p)

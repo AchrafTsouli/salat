@@ -31,11 +31,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 
 @Composable fun SearchBook(vm:PreferencesModel,p:Preferences,marks:Boolean,go:(String)->Unit) {
     var query by rememberSaveable{mutableStateOf("")}
-    val matches by produceState<List<Verse>?>(null,query,marks,p){
+    val roomBookmarks by remember { vm.db.quranUser().bookmarks() }.collectAsState(emptyList())
+    val bmMap = remember(roomBookmarks) { roomBookmarks.associateBy { it.verseId } }
+    val matches by produceState<List<Verse>?>(null,query,marks,roomBookmarks){
         value=null
         if(!marks)delay(220)
         value=withContext(Dispatchers.IO){
-            if(marks)vm.book.all.filter{p.value("bookmark${it.id}")!=""}
+            if(marks) roomBookmarks.mapNotNull { b -> vm.book.all.getOrNull(b.verseId - 1) }
             else vm.book.search(query)
         }
     }
@@ -43,16 +45,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
         if(!marks)item {OutlinedTextField(query,{query=it},Modifier.fillMaxWidth(),label={Text(tr("Rechercher en arabe","ابحث بالعربية","Search in Arabic"))})}
         item {Source()}
         if(matches==null)item{LinearProgressIndicator()}
-        if(matches?.isEmpty()==true&&(query.isNotEmpty()||marks))item{Notice(tr("Aucun résultat","لا نتائج","No results"))}
+        if(matches?.isEmpty()==true&&(query.isNotEmpty()||marks))item{Notice(if(marks) tr("Aucun marque-page","لا توجد علامات","No bookmarks") else tr("Aucun résultat","لا نتائج","No results"))}
         items(matches.orEmpty()){v->
             Panel(Modifier.clickable{go("read${v.id}")}){
-                Row(verticalAlignment=Alignment.CenterVertically){
+                Row(verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     Pill(v.ref)
                     if(marks){
-                        val info=p.value("bookmark${v.id}").split('/')
-                        if(info.size==2){
-                            Icon(Icons.Outlined.Bookmark,null,tint=Color(listOf(0xff117665,0xffb96527,0xff4960bc)[info[0].toInt()]))
-                            Text(info[1])
+                        bmMap[v.id]?.let { b ->
+                            Icon(Icons.Outlined.Bookmark,null,tint=Color(listOf(0xff117665,0xffb96527,0xff4960bc)[b.color.coerceIn(0,2)]))
+                            Text(b.date, style=fonts.bodySmall, color=colors.onSurfaceVariant)
                         }
                     }
                 }

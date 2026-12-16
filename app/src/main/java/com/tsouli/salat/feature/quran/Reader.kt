@@ -62,7 +62,8 @@ import com.tsouli.salat.R
     val book=vm.book
     val loaded by produceState(false){withContext(Dispatchers.IO){book.index;book.all};value=true}
     if(!loaded){CircularProgressIndicator();return}
-    val last=p.value("verse","1").toInt().coerceIn(1,6236)
+    val pos by remember { vm.db.quranUser().position() }.collectAsState(null)
+    val last=(pos?.verseId ?: p.value("verse","1").toInt()).coerceIn(1,6236)
     val verse=book.all[last-1]
     val names=listOf(tr("Sourates","السور","Surahs"),tr("Juz","الأجزاء","Juz"),tr("Hizb","الأحزاب","Hizb"),tr("Quarts","الأرباع","Quarters"),tr("Pages","الصفحات","Pages"))
     var tab by rememberSaveable{mutableIntStateOf(0)}
@@ -80,8 +81,8 @@ import com.tsouli.salat.R
                 TextButton({go("read$last")}){Text(tr("Lire","اقرأ","Read"),color=Color.White)}
             }
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceAround){
-                listOf("search","goto","marks","readerSettings").forEachIndexed{i,k->
-                    IconButton({go(k)}){Icon(listOf(Icons.Outlined.Search,Icons.Outlined.MyLocation,Icons.Outlined.Bookmark,Icons.Outlined.Settings)[i],listOf(tr("Rechercher","بحث","Search"),tr("Aller à","انتقال إلى","Go to"),tr("Marque-pages","العلامات","Bookmarks"),tr("Lecture","القراءة","Reading"))[i])}
+                listOf("search","goto","marks","khatm","hifz","readerSettings").forEachIndexed{i,k->
+                    IconButton({go(k)}){Icon(listOf(Icons.Outlined.Search,Icons.Outlined.MyLocation,Icons.Outlined.Bookmark,Icons.Outlined.EventNote,Icons.Outlined.Psychology,Icons.Outlined.Settings)[i],listOf(tr("Rechercher","بحث","Search"),tr("Aller à","انتقال إلى","Go to"),tr("Marque-pages","العلامات","Bookmarks"),tr("Khatm","الختمة","Khatm"),tr("Mémorisation","الحفظ","Hifz"),tr("Lecture","القراءة","Reading"))[i])}
                 }
             }
             Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){
@@ -118,6 +119,9 @@ import com.tsouli.salat.R
         onDispose{window.clearFlags(128)}
     }
     val playback by Audio.state.collectAsState()
+    val bookmarks by remember { vm.db.quranUser().bookmarks() }.collectAsState(emptyList())
+    val bookmarkedMap = remember(bookmarks) { bookmarks.associateBy { it.verseId } }
+    val scope = rememberCoroutineScope()
     val state=rememberLazyListState(initialFirstVisibleItemIndex=first-1)
     var menu by remember{mutableStateOf<Verse?>(null)}
     val theme=p.value("paper","auto")
@@ -136,7 +140,10 @@ import com.tsouli.salat.R
                         else state.scrollToItem(playback.id-1)
                     }
                 }
-                LaunchedEffect(visible.id){vm.save("verse",visible.id);vm.save("read-${LocalDate.now()}-${visible.page}",true)}
+                LaunchedEffect(visible.id){
+                    vm.db.quranUser().savePosition(ReadingPosition(1, visible.id, System.currentTimeMillis()))
+                    vm.db.quranUser().saveReadingLog(ReadingLog(LocalDate.now().toString(), visible.page))
+                }
                 Row(Modifier.fillMaxWidth().padding(horizontal=15.dp),verticalAlignment=Alignment.CenterVertically){
                     Column(Modifier.weight(1f)){
                         Text(book.index[visible.s-1].name,style=fonts.titleMedium)
@@ -165,7 +172,7 @@ import com.tsouli.salat.R
                                     Pill(v.ref)
                                     if(v.sajda)Pill(tr("Sajda","سجدة","Sajda"),true)
                                     Spacer(Modifier.weight(1f))
-                                    if(p.value("bookmark${v.id}")!="")Icon(Icons.Outlined.Bookmark,null)
+                                    if(bookmarkedMap.containsKey(v.id))Icon(Icons.Outlined.Bookmark,null,tint=Color(listOf(0xff117665,0xffb96527,0xff4960bc)[(bookmarkedMap[v.id]?.color ?: 0).coerceIn(0,2)]))
                                     IconButton({menu=v}){Icon(Icons.Outlined.MoreHoriz,tr("Options","خيارات","Options"))}
                                 }
                                 if(playback.id==v.id)Surface(color=colors.primaryContainer){Hafs(v.text,size)}else Hafs(v.text,size)
@@ -179,18 +186,22 @@ import com.tsouli.salat.R
         }
     }
     menu?.let { v->
-        val key="bookmark${v.id}"
+        val existing = bookmarkedMap[v.id]
         Dialog(onDismissRequest={menu=null}){
             Panel {
                 Text(v.ref,style=fonts.titleLarge)
                 Row(horizontalArrangement=Arrangement.SpaceEvenly,modifier=Modifier.fillMaxWidth()){
                     listOf(0xff117665,0xffb96527,0xff4960bc).forEachIndexed{i,c->
-                        IconButton({vm.save(key,"$i/${LocalDate.now()}");menu=null}){Icon(Icons.Outlined.Bookmark,tr("Marquer","حفظ","Bookmark")+" "+(i+1),tint=Color(c))}
+                        IconButton({scope.launch{vm.db.quranUser().saveBookmark(Bookmark(v.id, i, LocalDate.now().toString()))};menu=null}){Icon(Icons.Outlined.Bookmark,tr("Marquer","حفظ","Bookmark")+" "+(i+1),tint=Color(c))}
                     }
                 }
-                if(p.value(key)!="")Action(tr("Retirer","إزالة","Remove"),soft=true){vm.save(key,"");menu=null}
+                if(existing!=null)Action(tr("Retirer","إزالة","Remove"),soft=true){scope.launch{vm.db.quranUser().removeBookmark(v.id)};menu=null}
                 Item(Icons.Outlined.Headphones,tr("Écouter ici","استمع من هنا","Play here"),click={Audio.command(ctx,"play",v.id,p.voice());menu=null})
                 Item(Icons.Outlined.Repeat,tr("Répéter","تكرار","Repeat"),click={menu=null;go("repeat${v.id}")})
+                Item(Icons.Outlined.Psychology,tr("Mémoriser (Hifz)","إضافة للحفظ","Add to Hifz"),click={
+                    scope.launch{vm.db.hifz().save(HifzItem(v.id, v.s, v.n, 0, LocalDate.now().toString()))}
+                    menu=null; go("hifz")
+                })
                 Item(Icons.Outlined.ContentCopy,tr("Copier","نسخ","Copy"),click={
                     ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(v.ref,v.text+"\n"+v.ref+" · Tanzil Project · https://tanzil.net"))
                     menu=null

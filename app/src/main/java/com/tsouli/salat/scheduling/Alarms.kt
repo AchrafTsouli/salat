@@ -85,8 +85,9 @@ object Planner {
             if(isRam&&i==0&&p.value("suhourReminder")=="true")plan("suhour",5,-40)
             if(isRam&&i==4&&p.value("iftarReminder")=="true")plan("iftar",5,-10)
             if(i==5&&p.value("fastReminder")=="true"&&recommendedFasts(time.toLocalDate().plusDays(1),sh).any{it!=FastKind.RAMADAN})plan("fast",5,0)
+            if(i==5&&p.value("khatmReminder")=="true")plan("khatm",6,30)
         }
-        for(index in 0..5)for(i in prayers){
+        for(index in 0..6)for(i in prayers){
             val id=100+index*10+i
             if(id !in used) alarm.cancel(ctx.event(id))
         }
@@ -128,6 +129,7 @@ class AlarmReceiver:BroadcastReceiver() {
                         "suhour"->ctx.notice(id,p.localized("Suhour","السحور","Suhoor"),p.localized("Imsak dans 30 min","الإمساك بعد 30 دقيقة","Imsak in 30 min"),route="ramadan")
                         "iftar"->ctx.notice(id,p.localized("Iftar","الإفطار","Iftar"),p.localized("Rupture du jeûne dans 10 min","الإفطار بعد 10 دقائق","Iftar in 10 min"),route="ramadan")
                         "fast"->ctx.notice(id,p.localized("Jeûne conseillé demain","صيام مستحب غداً","Recommended fast tomorrow"),p.localized("Pensez à l’intention du jeûne","تذكير بصيام الغد","Remember tomorrow’s voluntary fast"),route="calendar")
+                        "khatm"->ctx.notice(id,p.localized("Lecture du jour","ورد اليوم","Daily Khatm"),p.localized("Poursuivez votre plan de khatm","تابع خطة الختم اليومية","Continue your daily Khatm reading"),route="khatm")
                     }
                 }
                 if(!test){Planner.sync(ctx,p);com.tsouli.salat.widget.refreshWidget(ctx)}

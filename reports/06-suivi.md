@@ -1,0 +1,11 @@
+# Étape 6 — Suivi (Prières, Khatm et Hifz)
+- Migration Room 3 → 4 (`MIGRATION_3_4`) ajoutant les tables `qada_counter`, `khatm_plan`, `hifz_item`, ainsi que `bookmark`, `reading_position` et `reading_log` (migration automatique sans perte depuis DataStore vers Room exécutée au démarrage via `migrateQuranDataStoreToRoom`, validée sur le téléphone avec la conservation des 3 pages déjà lues).
+- Écrans 2.6–2.9 (`Tracking.kt`) :
+  - **2.6 Suivi des prières** : grille hebdomadaire 7×5 (faite, en groupe, en retard, manquée), état semaine parfaite / jours à compléter, navigation par semaine.
+  - **2.7 Statistiques** : vue semaine (35) et mois (150), graphique 7 jours, répartition par état, série de jours complets (5/5), état vide.
+  - **2.8 Rattrapage (qada)** : compteurs `−`/`+` par prière persistés en Room, état « Tout est à jour ».
+  - **2.9 Mode voyage** : calcul réel de la distance depuis la ville de domicile (détection automatique ≥ 80 km + bascule manuelle), options Qasr et Jamʿ.
+- Écrans 3.11–3.12 (`Study.kt`) :
+  - **3.11 Plan de khatm + statistiques de lecture** : création de plan (15/30/60/90 j ou personnalisé), calcul du rythme pages/jour, suivi du retard, bouton « Lire maintenant », rappel quotidien (désactivé par défaut), et graphique 7 jours + série de lecture (B12).
+  - **3.12 Mémorisation (hifz)** : ajout par sourate/plage ou depuis le menu long d'un verset (3.4), mode masqué avec révélation mot par mot, répétition espacée (« À revoir » / « Bien »).
+- Test sur S25 Ultra (Vector `SAFE`) : [suivi prières](private/06-prayer-tracking.png), [statistiques](private/06-prayer-stats.png), [rattrapage qada](private/06-qada.png), [mode voyage](private/06-travel.png), [plan de khatm](private/06-khatm.png) et [mémorisation hifz](private/06-hifz.png).

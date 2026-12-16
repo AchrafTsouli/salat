@@ -152,10 +152,11 @@ fun countdown(seconds:Long)="\u2066"+String.format(Locale.ROOT,"%02d:%02d:%02d",
     val scope=rememberCoroutineScope()
     val current=if(date==today)prayers.lastOrNull{times[it].toInstant()<=now} else null
     Page {
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
             FilterChip(true,{date=today},{Text(tr("Jour","اليوم","Day"))})
             FilterChip(false,{go("week")},{Text(tr("Semaine","الأسبوع","Week"))})
             FilterChip(false,{go("month")},{Text(tr("Mois","الشهر","Month"))})
+            FilterChip(false,{go("prayerTracking")},{Text(tr("Suivi","المتابعة","Tracking"))})
         }
         Row(verticalAlignment=Alignment.CenterVertically){
             IconButton({date=date.minusDays(1)}){Icon(Icons.Outlined.ChevronLeft,tr("Hier","أمس","Yesterday"))}

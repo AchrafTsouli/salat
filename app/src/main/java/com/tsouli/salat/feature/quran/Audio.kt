@@ -37,8 +37,9 @@ fun Preferences.voice()=value("voice","0").toInt().coerceIn(voices.indices)
 @Composable fun Voice.label()=if(Language.current=="ar")ar else name
 @Composable fun PlayerControls(vm:PreferencesModel,p:Preferences,go:(String)->Unit,short:Boolean=false) {
     val state by Audio.state.collectAsState()
+    val pos by remember { vm.db.quranUser().position() }.collectAsState(null)
     val ctx=LocalContext.current
-    val id=if(state.id==0)p.value("verse","1").toInt() else state.id
+    val id=if(state.id==0)(pos?.verseId ?: p.value("verse","1").toInt()) else state.id
     val v=vm.book.all[id-1]
     fun command(action:String)=Audio.command(ctx,action)
     if(short){
@@ -74,7 +75,8 @@ fun Preferences.voice()=value("voice","0").toInt().coerceIn(voices.indices)
 }
 @Composable fun Voices(vm:PreferencesModel,p:Preferences) {
     val ctx=LocalContext.current
-    val id=p.value("verse","1").toInt()
+    val pos by remember { vm.db.quranUser().position() }.collectAsState(null)
+    val id=pos?.verseId ?: p.value("verse","1").toInt()
     val group=vm.book.index[vm.book.all[id-1].s-1]
     val state by Audio.state.collectAsState()
     Page {
@@ -124,7 +126,8 @@ fun Preferences.voice()=value("voice","0").toInt().coerceIn(voices.indices)
         value=withContext(Dispatchers.IO){voices.indices.flatMap{i->vm.book.index.filter{ctx.dir(i,it.id).listFiles()?.any{file->file.extension=="mp3"}==true}.map{i to it}}}
     }
     var remove by remember{mutableStateOf<Pair<Int,Surah>?>(null)}
-    val group=vm.book.index[vm.book.all[p.value("verse","1").toInt()-1].s-1]
+    val pos by remember { vm.db.quranUser().position() }.collectAsState(null)
+    val group=vm.book.index[vm.book.all[(pos?.verseId ?: p.value("verse","1").toInt())-1].s-1]
     LazyColumn(Modifier.padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
         item{key(tick){Panel{Text(voices[p.voice()].label());GetSurah(group,p.voice())}}}
         if(files.isEmpty()&&jobs.none{!it.state.isFinished})item{Notice(tr("Aucun fichier","لا ملفات","No files"))}
