@@ -1,0 +1,20 @@
+package com.tsouli.salat.core.datastore
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.*
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.tsouli.salat.core.database.SalatDb
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
+
+@HiltViewModel
+class PreferencesModel @Inject constructor(private val store: DataStore<Preferences>, val db:SalatDb):ViewModel() {
+    val preferences = store.data.stateIn(viewModelScope,SharingStarted.Eagerly,null)
+    fun save(key:String,value:Any) {
+        viewModelScope.launch { store.edit { it[stringPreferencesKey(key)]=value.toString() } }
+    }
+}
+fun Preferences.value(name:String,default:String="")=this[stringPreferencesKey(name)]?:default

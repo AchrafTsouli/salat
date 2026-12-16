@@ -1,0 +1,15 @@
+design/.build/
+.gradle/
+.idea/
+.kotlin/
+**/build/
+local.properties
+*.keystore
+*.jks
+.env
+.cache/
+*.log
+__pycache__/
+reports/private/
+
+PROMPT-DEV.md

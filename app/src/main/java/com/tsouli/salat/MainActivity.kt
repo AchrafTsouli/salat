@@ -1,0 +1,128 @@
+package com.tsouli.salat
+
+import android.os.Bundle
+import androidx.activity.*
+import androidx.activity.compose.setContent
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.compose.*
+import com.tsouli.salat.core.datastore.*
+import com.tsouli.salat.core.designsystem.*
+import dagger.hilt.android.AndroidEntryPoint
+import androidx.compose.runtime.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.ui.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.*
+
+
+@AndroidEntryPoint
+class MainActivity:ComponentActivity() {
+    private val vm by viewModels<PreferencesModel>()
+    override fun onCreate(state:Bundle?) {
+        super.onCreate(state)
+        enableEdgeToEdge()
+        setContent {
+            val prefs by vm.preferences.collectAsStateWithLifecycle()
+            val p=prefs?:return@setContent
+            SalatTheme(p.value("language","fr"),p.value("theme","auto")) {
+                val light=colors.background.luminance()>.5
+                SideEffect {
+                    androidx.core.view.WindowCompat.getInsetsController(window,window.decorView).apply {
+                        isAppearanceLightStatusBars=light
+                        isAppearanceLightNavigationBars=light
+                    }
+                }
+                SalatRoot(vm)
+            }
+        }
+    }
+}
+
+@Composable fun SalatRoot(vm:PreferencesModel) {
+    val nav=rememberNavController()
+    val current by nav.currentBackStackEntryAsState()
+    val tabs=listOf("home","prayer","quran","adhkar","more")
+    val labels=listOf(tr("Accueil","الرئيسية","Home"),tr("Prières","الصلاة","Prayers"),
+        tr("Coran","القرآن","Quran"),tr("Adhkar","الأذكار","Adhkar"),tr("Plus","المزيد","More"))
+    val icons=listOf(Icons.Outlined.Home,Icons.Outlined.WbSunny,Icons.Outlined.MenuBook,Icons.Outlined.NightsStay,Icons.Outlined.GridView)
+    Scaffold(bottomBar={
+        if(current?.destination?.route in tabs) NavigationBar(containerColor=colors.surface) {
+            tabs.forEachIndexed { i,route ->
+                NavigationBarItem(current?.destination?.route==route,{
+                    nav.navigate(route){popUpTo("home"){saveState=true};launchSingleTop=true;restoreState=true}
+                },{Icon(icons[i],null)},label={Text(labels[i],style=fonts.labelSmall,maxLines=1)},
+                    colors=NavigationBarItemDefaults.colors(indicatorColor=colors.primaryContainer,
+                        selectedIconColor=colors.onPrimaryContainer,selectedTextColor=colors.primary))
+            }
+        }
+    }) { padding ->
+        NavHost(nav,"home",Modifier.padding(padding)) {
+            tabs.forEachIndexed { i,route ->
+                composable(route) {
+                    Column {
+                        Toolbar(labels[i])
+                        Page {
+                            if(i==0) Samples(vm) else if(i==4) Appearance(vm)
+                            else Notice(labels[i],tr("Module en préparation","قيد الإعداد","In development"))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+@Composable fun Page(content:@Composable ColumnScope.()->Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=19.dp,vertical=6.dp),
+        verticalArrangement=Arrangement.spacedBy(14.dp),content=content)
+}
+@Composable fun Appearance(vm:PreferencesModel) {
+    val data by vm.preferences.collectAsStateWithLifecycle()
+    Panel {
+        Text(tr("Langue","اللغة","Language"),style=fonts.titleMedium)
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
+            listOf("fr" to "Français","ar" to "العربية","en" to "English").forEach{(code,name)->
+                FilterChip(Language.current==code,{vm.save("language",code)},{Text(name)})
+            }
+        }
+        Text(tr("Apparence","المظهر","Appearance"),style=fonts.titleMedium)
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
+            listOf("auto" to tr("Auto","تلقائي","Auto"),"light" to tr("Clair","فاتح","Light"),
+                "dark" to tr("Sombre","داكن","Dark")).forEach{(code,name)->
+                FilterChip(data?.value("theme","auto")==code,{vm.save("theme",code)},{Text(name)})
+            }
+        }
+    }
+}
+@Composable fun Samples(vm:PreferencesModel) {
+    var sky by remember { mutableIntStateOf(2) }
+    val skies=Sky.entries
+    Hero(skies[sky]) {
+        Text("Salat",style=fonts.headlineLarge)
+        Text(tr("Aperçu du thème","معاينة المظهر","Theme preview"))
+        TextButton({sky=(sky+1)%5}) { Text(skies[sky].name,color=Color.White) }
+    }
+    Appearance(vm)
+    Panel {
+        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            Pill(tr("En cours","الآن","Current"))
+            Pill(tr("Autoriser","سماح","Allow"),true)
+        }
+        var minutes by remember { mutableFloatStateOf(20f) }
+        PairLine(tr("Chaque prière","كل صلاة","Each prayer"),amount(minutes.toInt(),"min","دقيقة"))
+        Slider(minutes,{minutes=it},valueRange=5f..60f,steps=54)
+    }
+    var n by remember { mutableIntStateOf(0) }
+    Box(Modifier.fillMaxWidth(),Alignment.Center){Counter(n,33){n=(n+1)%34}}
+    Ornament("Salat")
+    var play by remember { mutableStateOf(false) }
+    if(n>=0) MiniPlayer("Salat",tr("Aperçu","معاينة","Preview"),play,{play=!play},{},{play=false})
+    Action(tr("Réinitialiser","إعادة الضبط","Reset"),danger=true){n=0}
+    Spacer(Modifier.height(20.dp))
+}
