@@ -1,6 +1,7 @@
 package com.tsouli.salat
 
 import android.os.Bundle
+import com.tsouli.salat.scheduling.*
 import com.tsouli.salat.feature.*
 import androidx.activity.*
 import androidx.activity.compose.setContent
@@ -40,7 +41,10 @@ class MainActivity:ComponentActivity() {
                         isAppearanceLightNavigationBars=light
                     }
                 }
-                if(p.value("setup")!="true") Welcome(vm,p) else {Gps(vm,p,true); SalatRoot(vm)}
+                val playing by AdhanService.playing.collectAsState()
+                LaunchedEffect(p){kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){Planner.sync(applicationContext,p)}}
+                if(playing!=null)Ringing(playing!!)
+                else if(p.value("setup")!="true") Welcome(vm,p) else {Gps(vm,p,true); SalatRoot(vm)}
             }
         }
     }
@@ -92,6 +96,9 @@ class MainActivity:ComponentActivity() {
                 val page=entry.arguments?.getString("page")?:""
                 val label=when {
                     page.startsWith("detail")->name(page.last().digitToInt())
+                    page=="settings"->tr("Réglages","الإعدادات","Settings")
+                    page=="silence"->tr("Silence","الوضع الصامت","Silence")
+                    page.startsWith("sound")->tr("Son de l’adhan","صوت الأذان","Adhan sound")
                     page=="status"->tr("État du système","حالة النظام","System status")
                     page=="qibla"->tr("Qibla","القبلة","Qibla")
                     page=="calibrate"->tr("Calibration","المعايرة","Calibration")
@@ -103,6 +110,8 @@ class MainActivity:ComponentActivity() {
                     Toolbar(label,{nav.popBackStack()})
                     when {
                         page=="week"||page=="month"->Timetable(p,page=="week")
+                        page=="silence"->SilentMode(vm,p)
+                        page.startsWith("sound")->Sound(vm,p,page.last().digitToInt())
                         page=="status"->Permissions(go)
                         page=="qibla"->Compass(p,go)
                         page=="calibrate"->Calibration()
@@ -110,6 +119,7 @@ class MainActivity:ComponentActivity() {
                         page.startsWith("detail")->Detail(vm,p,page.last().digitToInt(),go)
                         page=="samples"->Page { Samples(vm) }
                         page=="settings"->Page {
+                            AlertSettings(vm,p,go)
                             Appearance(vm)
                             Action(tr("État du système","حالة النظام","System status")){go("status")}
                             Action("Salat"){go("samples")}
@@ -169,6 +179,7 @@ class MainActivity:ComponentActivity() {
     Action(tr("Réinitialiser","إعادة الضبط","Reset"),danger=true){n=0}
     Spacer(Modifier.height(20.dp))
 }
+
 
 
 
