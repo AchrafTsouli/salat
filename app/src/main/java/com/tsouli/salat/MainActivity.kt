@@ -20,10 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
-
 
 @AndroidEntryPoint
 class MainActivity:ComponentActivity() {
@@ -34,14 +31,19 @@ class MainActivity:ComponentActivity() {
         setIntent(intent)
         intent.getStringExtra("route")?.takeIf { it.isNotEmpty() }?.let { pendingRoute.value = it }
     }
-    override fun onCreate(state:Bundle?) {
-        super.onCreate(state)
+    override fun onCreate(savedInstanceState:Bundle?) {
+        super.onCreate(savedInstanceState)
         intent?.getStringExtra("route")?.takeIf { it.isNotEmpty() }?.let { pendingRoute.value = it }
         enableEdgeToEdge()
         setContent {
             val prefs by vm.preferences.collectAsStateWithLifecycle()
             val p=prefs?:return@setContent
-            SalatTheme(p.value("language","fr"),p.value("theme","auto")) {
+            SalatTheme(
+                p.value("language","fr"),
+                p.value("theme","auto"),
+                p.value("accent","emerald"),
+                p.value("fontScale","1.0").toFloatOrNull() ?: 1f
+            ) {
                 val light=colors.background.luminance()>.5
                 SideEffect {
                     androidx.core.view.WindowCompat.getInsetsController(window,window.decorView).apply {
@@ -50,8 +52,13 @@ class MainActivity:ComponentActivity() {
                     }
                 }
                 val playing by AdhanService.playing.collectAsState()
-                LaunchedEffect(Unit) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.tsouli.salat.core.database.migrateQuranDataStoreToRoom(applicationContext.preferences, vm.db) } }
-                LaunchedEffect(p.asMap().filterKeys{!it.name.startsWith("dhikr-")&&!it.name.startsWith("tasbih_")&&!it.name.startsWith("fav")&&!it.name.startsWith("read")&&!it.name.startsWith("bookmark")&&it.name!="verse"&&it.name!="migrated_quran_room"}){kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){Planner.sync(applicationContext,p);com.tsouli.salat.widget.refreshWidget(applicationContext)}}
+                LaunchedEffect(Unit) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { migrateQuranDataStoreToRoom(applicationContext.preferences, vm.db) } }
+                LaunchedEffect(p.asMap().filterKeys{!it.name.startsWith("dhikr-")&&!it.name.startsWith("tasbih_")&&!it.name.startsWith("fav")&&!it.name.startsWith("read")&&!it.name.startsWith("bookmark")&&it.name!="verse"&&it.name!="migrated_quran_room"&&!it.name.startsWith("names99_")&&!it.name.startsWith("zakat_")}){
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){
+                        Planner.sync(applicationContext,p)
+                        com.tsouli.salat.widget.refreshWidget(applicationContext)
+                    }
+                }
                 if(playing!=null)Ringing(playing!!)
                 else if(p.value("setup")!="true") Welcome(vm,p) else {Gps(vm,p,true); SalatRoot(vm, pendingRoute)}
             }
@@ -63,7 +70,7 @@ class MainActivity:ComponentActivity() {
     val nav=rememberNavController()
     val preferences by vm.preferences.collectAsStateWithLifecycle()
     val p=preferences?:return
-    val go:(String)->Unit={route->nav.navigate(if(route in listOf("quran","adhkar"))route else "screen/$route")}
+    val go:(String)->Unit={route->nav.navigate(if(route in listOf("home","prayer","quran","adhkar","more"))route else "screen/$route")}
     LaunchedEffect(pendingRoute.value) {
         val r = pendingRoute.value ?: return@LaunchedEffect
         pendingRoute.value = null
@@ -96,15 +103,32 @@ class MainActivity:ComponentActivity() {
                             2->Index(vm,p,go)
                             3->Adhkar(vm,p,go)
                             4->Page {
-                                Panel {
-                                    Item(Icons.Outlined.Explore,tr("Qibla","القبلة","Qibla"),click={go("qibla")})
-                                    Item(Icons.Outlined.CalendarMonth,tr("Calendrier","التقويم","Calendar"),click={go("calendar")})
-                                    Item(Icons.Outlined.NightsStay,tr("Ramadan","رمضان","Ramadan"),click={go("ramadan")})
-                                    Item(Icons.Outlined.Fingerprint,tr("Tasbih","التسبيح","Tasbih"),click={go("tasbih")})
-                                    Item(Icons.Outlined.LocationOn,tr("Lieu et méthode","الموقع والحساب","Location and method"),click={go("place")})
-                                    Item(Icons.Outlined.Settings,tr("Réglages","الإعدادات","Settings"),click={go("settings")})
+                                val tiles=listOf(
+                                    Triple("qibla", Icons.Outlined.Explore, tr("Qibla","القبلة","Qibla")),
+                                    Triple("calendar", Icons.Outlined.CalendarMonth, tr("Calendrier","التقويم","Calendar")),
+                                    Triple("ramadan", Icons.Outlined.NightsStay, tr("Ramadan","رمضان","Ramadan")),
+                                    Triple("mosques", Icons.Outlined.LocationOn, tr("Mosquées","المساجد","Mosques")),
+                                    Triple("zakat", Icons.Outlined.Calculate, tr("Zakat","الزكاة","Zakat")),
+                                    Triple("names99", Icons.Outlined.AutoAwesome, tr("99 noms d’Allah","أسماء الله الحسنى","99 Names"))
+                                )
+                                Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                                    tiles.chunked(2).forEach { pair ->
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                                            pair.forEach { (r, icon, title) ->
+                                                Panel(Modifier.weight(1f).clickable{go(r)}) {
+                                                    Icon(icon, null, tint=colors.primary)
+                                                    Text(title, style=fonts.titleMedium)
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
-                                Appearance(vm)
+                                Panel {
+                                    Item(Icons.Outlined.Fingerprint,tr("Tasbih","التسبيح","Tasbih"),click={go("tasbih")})
+                                    Item(Icons.Outlined.Settings,tr("Réglages","الإعدادات","Settings"),click={go("settings")})
+                                    Item(Icons.Outlined.CloudDone,tr("Sauvegarde","النسخ الاحتياطي","Backup"),click={go("backup")})
+                                    Item(Icons.Outlined.Info,tr("À propos","حول التطبيق","About"),click={go("about")})
+                                }
                             }
                             else->Notice(labels[i],tr("Module en préparation","قيد الإعداد","In development"))
                         }
@@ -133,6 +157,13 @@ class MainActivity:ComponentActivity() {
                     page=="travel"->tr("Mode voyage","وضع السفر","Travel mode")
                     page=="khatm"->tr("Plan de khatm","خطة الختم","Khatm plan")
                     page=="hifz"->tr("Mémorisation (hifz)","الحفظ والمراجعة","Memorization (Hifz)")
+                    page=="mosques"->tr("Mosquées proches","مساجد قريبة","Nearby mosques")
+                    page=="zakat"->tr("Zakat","الزكاة","Zakat")
+                    page=="names99"->tr("99 noms d’Allah","أسماء الله الحسنى","99 Names of Allah")
+                    page=="reminders"->tr("Rappels","التذكيرات","Reminders")
+                    page=="appearance"->tr("Apparence","المظهر","Appearance")
+                    page=="backup"->tr("Sauvegarde","النسخ الاحتياطي","Backup")
+                    page=="about"->tr("À propos","حول التطبيق","About")
                     page=="audio"->tr("Écoute","الاستماع","Listening")
                     page=="voices"->tr("Récitateurs","القراء","Reciters")
                     page=="downloads"->tr("Téléchargements","التنزيلات","Downloads")
@@ -170,6 +201,13 @@ class MainActivity:ComponentActivity() {
                         page=="travel"->TravelModeScreen(vm,p)
                         page=="khatm"->KhatmScreen(vm,p,go)
                         page=="hifz"->HifzScreen(vm)
+                        page=="mosques"->MosquesScreen(p,go)
+                        page=="zakat"->ZakatScreen(vm,p)
+                        page=="names99"->Names99Screen(vm,p)
+                        page=="reminders"->RemindersScreen(vm,p,go)
+                        page=="appearance"->AppearanceScreen(vm,p)
+                        page=="backup"->BackupScreen(vm,p)
+                        page=="about"->AboutScreen()
                         page=="audio"->PlayerControls(vm,p,go)
                         page=="voices"->Voices(vm,p)
                         page=="downloads"->Downloads(vm,p)
@@ -188,9 +226,15 @@ class MainActivity:ComponentActivity() {
                         page=="samples"->Page { Samples(vm) }
                         page=="settings"->Page {
                             AlertSettings(vm,p,go)
-                            Appearance(vm)
-                            Action(tr("État du système","حالة النظام","System status")){go("status")}
-                            Action("Salat"){go("samples")}
+                            Panel {
+                                Item(Icons.Outlined.LocationOn,tr("Lieu et méthode","الموقع والحساب","Location and method"),click={go("place")})
+                                Item(Icons.Outlined.NotificationsActive,tr("Rappels","التذكيرات","Reminders"),click={go("reminders")})
+                                Item(Icons.Outlined.MenuBook,tr("Réglages de lecture Coran","إعدادات قراءة القرآن","Quran reading settings"),click={go("readerSettings")})
+                                Item(Icons.Outlined.Palette,tr("Apparence et langue","المظهر واللغة","Appearance & language"),click={go("appearance")})
+                                Item(Icons.Outlined.CloudDone,tr("Sauvegarde et restauration","النسخ الاحتياطي والاستعادة","Backup & restore"),click={go("backup")})
+                                Item(Icons.Outlined.Shield,tr("État du système","حالة النظام","System status"),click={go("status")})
+                                Item(Icons.Outlined.Info,tr("À propos et licences","حول التطبيق والتراخيص","About & licenses"),click={go("about")})
+                            }
                         }
                         else->Notice(tr("Module en préparation","قيد الإعداد","In development"))
                     }
@@ -199,10 +243,12 @@ class MainActivity:ComponentActivity() {
         }
     }
 }
+
 @Composable fun Page(content:@Composable ColumnScope.()->Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=19.dp,vertical=6.dp),
         verticalArrangement=Arrangement.spacedBy(14.dp),content=content)
 }
+
 @Composable fun Appearance(vm:PreferencesModel) {
     val data by vm.preferences.collectAsStateWithLifecycle()
     Panel {
@@ -221,6 +267,7 @@ class MainActivity:ComponentActivity() {
         }
     }
 }
+
 @Composable fun Samples(vm:PreferencesModel) {
     var sky by remember { mutableIntStateOf(2) }
     val skies=Sky.entries
@@ -247,12 +294,3 @@ class MainActivity:ComponentActivity() {
     Action(tr("Réinitialiser","إعادة الضبط","Reset"),danger=true){n=0}
     Spacer(Modifier.height(20.dp))
 }
-
-
-
-
-
-
-
-
-

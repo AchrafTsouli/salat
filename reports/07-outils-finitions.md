@@ -1,0 +1,13 @@
+# Étape 7 — Outils, finitions et Tafsir Muyassar
+- **Données religieuses authentiques et scripts reproductibles (`data-tools/`) :**
+  - `data-tools/names99.py` : extraction mot pour mot des 99 noms d'Allah depuis le texte arabe de *Jamiʿ at-Tirmidhi* 3507 (Sunnah.com / `fawazahmed0/hadith-api`) → `assets/names99.json`.
+  - `data-tools/tafsir_muyassar.py` : téléchargement d'*Al-Tafsir al-Muyassar* (Complexe du Roi Fahd via `quranenc.com`) et construction de `assets/tafsir_muyassar.sqlite` (6 236 versets alignés sur la base Tanzil, 2,66 Mo non compressés).
+  - Tests unitaires `AssetsIntegrityTest` réussis : intégrité des 99 noms, présence de `tafsir_muyassar.sqlite`, et vérification automatique du contraste WCAG AA (≥ 4,5:1) sur les 5 palettes d'accent en clair et en sombre.
+- **Écrans 9.1–9.4 (Outils) :**
+  - **9.1 Menu Plus** : grille 2×3 (Qibla, Calendrier, Ramadan, Mosquées, Zakat, 99 noms) + Tasbih, Réglages, Sauvegarde, À propos.
+  - **9.2 Mosquées proches** : requête OpenStreetMap Overpass (position arrondie à 3 décimales ≈ 110 m), carte schématique relative, liste triée par distance et lancement d'itinéraire, gestion hors ligne / erreur vérifiée.
+  - **9.3 Calculateur de Zakat** : devises MAD/EUR/USD, saisie manuelle du cours de l'or et de l'argent au gramme avec date de dernière saisie, nisab or (85 g) ou argent (595 g), calcul à 2,5 % ou état sous le nisab.
+  - **9.4 Les 99 noms d'Allah** : grille de 3 colonnes, recherche arabe avec ou sans voyelles, fiche détaillée, suivi de mémorisation (`X / 99`), mention de la source (`جامع الترمذي · حديث 3507`).
+- **Écrans 10.4–10.6, 10.8 (Réglages) :** rappels centralisés (tous désactivés par défaut), apparence (langue, thème, 5 couleurs d'accent WCAG AA, taille du texte 90–120 %), sauvegarde/restauration JSON complète (préférences + 11 tables Room via sélecteur Android / Google Drive), et écran À propos listant toutes les sources et licences.
+- **Hors de l'app (11.2, 11.3, 11.7, I6) & B15 :** widgets Glance `TodayReceiver` (4×2 horaires du jour) et `VerseReceiver` (4×2 verset du jour), icône adaptative + monochrome (Android 13+), 3 raccourcis sur l'icône (`Coran · Reprendre`, `Qibla`, `Tasbih`) vérifiés via `dumpsys`, et dialogue **Tafsir (Al-Muyassar)** intégré au menu long d'un verset (3.4).
+- Test sur S25 Ultra (Vector `SAFE`) : [Plus](private/07-more.png), [Mosquées](private/07-mosques.png), [Zakat](private/07-zakat.png), [99 noms](private/07-names99.png), [Rappels](private/07-reminders.png), [Apparence](private/07-appearance.png), [Sauvegarde](private/07-backup.png), [À propos](private/07-about.png) et [Tafsir Muyassar](private/07-tafsir.png).

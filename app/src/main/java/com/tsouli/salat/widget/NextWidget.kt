@@ -58,10 +58,12 @@ class NextReceiver:GlanceAppWidgetReceiver() {
 class Refresh(private val ctx:Context,params:WorkerParameters):CoroutineWorker(ctx,params) {
     override suspend fun doWork():Result {
         NextWidget().updateAll(ctx)
+        refreshExtraWidgets(ctx)
         return Result.success()
     }
 }
 suspend fun refreshWidget(ctx:Context) {
     if(AppWidgetManager.getInstance(ctx).getAppWidgetIds(ComponentName(ctx,NextReceiver::class.java)).isNotEmpty())NextWidget().updateAll(ctx)
+    refreshExtraWidgets(ctx)
 }
 

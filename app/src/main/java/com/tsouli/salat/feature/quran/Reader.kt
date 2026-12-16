@@ -124,6 +124,7 @@ import com.tsouli.salat.R
     val scope = rememberCoroutineScope()
     val state=rememberLazyListState(initialFirstVisibleItemIndex=first-1)
     var menu by remember{mutableStateOf<Verse?>(null)}
+    var tafsirVerse by remember{mutableStateOf<Verse?>(null)}
     val theme=p.value("paper","auto")
     val size=p.value("size","28").toInt()
     val pages=p.value("pages")=="true"
@@ -202,11 +203,43 @@ import com.tsouli.salat.R
                     scope.launch{vm.db.hifz().save(HifzItem(v.id, v.s, v.n, 0, LocalDate.now().toString()))}
                     menu=null; go("hifz")
                 })
+                Item(Icons.Outlined.AutoStories,tr("Tafsir (Al-Muyassar)","التفسير الميسر","Tafsir (Al-Muyassar)"),click={tafsirVerse=v;menu=null})
                 Item(Icons.Outlined.ContentCopy,tr("Copier","نسخ","Copy"),click={
                     ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(v.ref,v.text+"\n"+v.ref+" · Tanzil Project · https://tanzil.net"))
                     menu=null
                 })
                 Item(Icons.Outlined.Share,tr("Partager une image","مشاركة صورة","Share image"),click={shareVerse(ctx,v);menu=null})
+            }
+        }
+    }
+    tafsirVerse?.let { v ->
+        val tafsirText by produceState<String?>(null, v.id) {
+            value = withContext(Dispatchers.IO) { vm.book.tafsir(v.id) }
+        }
+        Dialog(onDismissRequest = { tafsirVerse = null }) {
+            Panel {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Pill("${vm.book.index[v.s - 1].name} · ${v.ref}")
+                        Spacer(Modifier.weight(1f))
+                        TextButton({ tafsirVerse = null }) { Text(tr("Fermer","إغلاق","Close")) }
+                    }
+                    Hafs(v.text, 22)
+                    HorizontalDivider()
+                    Text(
+                        tafsirText ?: tr("Chargement…","جارٍ التحميل…","Loading…"),
+                        Modifier.fillMaxWidth(),
+                        style = fonts.bodyLarge.copy(textDirection = TextDirection.Rtl, lineHeight = 30.sp),
+                        textAlign = TextAlign.Right
+                    )
+                    Text(
+                        "التفسير الميسر · مجمع الملك فهد (quranenc.com)",
+                        Modifier.fillMaxWidth(),
+                        style = fonts.labelSmall.copy(textDirection = TextDirection.Rtl),
+                        color = colors.onSurfaceVariant,
+                        textAlign = TextAlign.Right
+                    )
+                }
             }
         }
     }

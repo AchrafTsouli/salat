@@ -11,6 +11,7 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <application android:name=".Salat" android:allowBackup="false" android:label="Salat"
+        android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round"
         android:theme="@android:style/Theme.Material.Light.NoActionBar" android:supportsRtl="true">
         <provider android:name="androidx.core.content.FileProvider" android:authorities="com.tsouli.salat.files" android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/share"/>
@@ -24,6 +25,14 @@
         <receiver android:name=".widget.TasbihReceiver" android:exported="true" android:label="Salat · Tasbih">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/tasbih_widget"/>
+        </receiver>
+        <receiver android:name=".widget.TodayReceiver" android:exported="true" android:label="Salat · Horaires">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/today_widget"/>
+        </receiver>
+        <receiver android:name=".widget.VerseReceiver" android:exported="true" android:label="Salat · Verset">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/verse_widget"/>
         </receiver>
         <service android:name=".widget.TasbihTile" android:label="Tasbih"
             android:icon="@android:drawable/ic_input_add"
@@ -53,6 +62,7 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts"/>
         </activity>
     </application>
 </manifest>
