@@ -20,6 +20,7 @@ class PreferencesModel @Inject constructor(private val store: DataStore<Preferen
     fun update(values:Map<String,String>){
         viewModelScope.launch{store.edit{p->values.forEach{(k,v)->p[stringPreferencesKey(k)]=v}}}
     }
+    fun removeKey(key:String) { viewModelScope.launch { store.edit { it.remove(stringPreferencesKey(key)) } } }
     fun save(key:String,value:Any) {
         viewModelScope.launch { store.edit { it[stringPreferencesKey(key)]=value.toString() } }
     }

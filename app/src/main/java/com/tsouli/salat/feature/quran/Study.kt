@@ -240,6 +240,17 @@ import androidx.compose.ui.unit.*
                 }
                 Spacer(Modifier.height(10.dp))
                 Hafs(shownText, 30)
+                val hifzCtx = androidx.compose.ui.platform.LocalContext.current
+                val prefs = vm.preferences.collectAsState().value
+                TextButton({
+                    val loops = prefs?.value("hifzLoops", "5")?.toIntOrNull() ?: 5
+                    // Hifz text is Hafs, so a Hafs reciter is used (voice 3 when Warsh is the reading riwaya).
+                    val voice = prefs?.let { if(it.riwaya() == "hafs") it.voice() else 3 } ?: 3
+                    Audio.command(hifzCtx, "play", verse.id, voice, verse.id, loops, 2, "hafs")
+                }) {
+                    Icon(Icons.Outlined.Headphones, null); Spacer(Modifier.width(6.dp))
+                    Text(tr("Écouter l’ayah en boucle","استمع للآية مكررة","Listen on repeat"))
+                }
                 Spacer(Modifier.height(10.dp))
                 if (hidden && revealedWords < words.size) {
                     Action(tr("Révéler le mot suivant","إظهار الكلمة التالية","Reveal next word")) {
@@ -283,6 +294,22 @@ import androidx.compose.ui.unit.*
                     }
                 }) {
                     Text(tr("Retirer de la mémorisation","إزالة من الحفظ","Remove from Hifz"))
+                }
+            }
+        }
+
+        // Continue memorizing from the "Hifz" checkpoint: the next 5 ayat after it.
+        val prefsNow = vm.preferences.collectAsState().value
+        prefsNow?.checkpoints()?.firstOrNull { it.first == "Hifz" || it.first == "الحفظ" }?.let { (cpName, cpId) ->
+            val start = vm.book.all.getOrNull(cpId - 1)
+            if(start != null) Panel {
+                Text(tr("Point « Hifz » : ${start.ref}","نقطة «الحفظ»: ${start.ref}","“Hifz” checkpoint: ${start.ref}"), style = fonts.titleSmall)
+                Action(tr("Ajouter les 5 ayat suivantes","أضف الآيات الخمس التالية","Add the next 5 ayat"), soft = true) {
+                    scope.launch {
+                        val next = vm.book.all.drop(cpId - 1).take(5)
+                        next.forEach { v -> vm.db.hifz().save(HifzItem(v.id, v.s, v.n, 0, today.toString())) }
+                        next.lastOrNull()?.let { vm.saveCheckpoint(cpName, (it.id + 1).coerceAtMost(vm.book.all.size)) }
+                    }
                 }
             }
         }

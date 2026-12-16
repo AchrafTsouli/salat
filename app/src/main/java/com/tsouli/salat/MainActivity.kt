@@ -231,6 +231,8 @@ class MainActivity:ComponentActivity() {
                     page=="silence"->tr("Silence","الوضع الصامت","Silence")
                     page.startsWith("sound")->tr("Son de l’adhan","صوت الأذان","Adhan sound")
                     page.startsWith("gopray")->tr("Va prier","قم إلى الصلاة","Go pray")
+                    page=="checkpoints"->tr("Points de reprise","نقاط المتابعة","Checkpoints")
+                    page=="groups"->tr("Groupes de sourates","مجموعات السور","Surah groups")
                     page=="status"->tr("État du système","حالة النظام","System status")
                     page=="qibla"->tr("Qibla","القبلة","Qibla")
                     page=="calibrate"->tr("Calibration","المعايرة","Calibration")
@@ -276,6 +278,8 @@ class MainActivity:ComponentActivity() {
                         page=="goto"->Jump(vm,p,go)
                         page=="silence"->SilentMode(vm,p)
                         page.startsWith("sound")->Sound(vm,p,page.last().digitToInt())
+                        page=="checkpoints"->CheckpointsScreen(vm,p,go)
+                        page=="groups"->GroupsScreen(vm,p,go)
                         page.startsWith("gopray")->GoPrayScreen(vm,p,page.drop(6).toIntOrNull()?:0){nav.popBackStack()}
                         page=="status"->Permissions(go)
                         page=="qibla"->Compass(p,go)

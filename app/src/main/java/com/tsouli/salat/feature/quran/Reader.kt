@@ -15,6 +15,7 @@ import androidx.compose.animation.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.pager.*
@@ -134,11 +135,11 @@ private fun toArabicDigits(n:Int):String = n.toString().map { ch ->
                 }
             )
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceAround) {
-                listOf("search", "goto", "marks", "khatm", "hifz", "readerSettings").forEachIndexed { i, k ->
+                listOf("search", "goto", "checkpoints", "groups", "marks", "khatm", "hifz", "readerSettings").forEachIndexed { i, k ->
                     IconButton({ go(k) }) {
                         Icon(
-                            listOf(Icons.Outlined.Search, Icons.Outlined.MyLocation, Icons.Outlined.Bookmark, Icons.Outlined.CalendarToday, Icons.Outlined.Psychology, Icons.Outlined.Tune)[i],
-                            listOf(tr("Rechercher","بحث","Search"), tr("Aller à","انتقال إلى","Go to"), tr("Marque-pages","العلامات","Bookmarks"), tr("Khatm","الختمة","Khatm"), tr("Mémorisation","الحفظ","Hifz"), tr("Lecture","القراءة","Reading"))[i]
+                            listOf(Icons.Outlined.Search, Icons.Outlined.MyLocation, Icons.Outlined.Flag, Icons.Outlined.Category, Icons.Outlined.Bookmark, Icons.Outlined.CalendarToday, Icons.Outlined.Psychology, Icons.Outlined.Tune)[i],
+                            listOf(tr("Rechercher","بحث","Search"), tr("Aller à","انتقال إلى","Go to"), tr("Points de reprise","نقاط المتابعة","Checkpoints"), tr("Groupes de sourates","مجموعات السور","Surah groups"), tr("Marque-pages","العلامات","Bookmarks"), tr("Khatm","الختمة","Khatm"), tr("Mémorisation","الحفظ","Hifz"), tr("Lecture","القراءة","Reading"))[i]
                         )
                     }
                 }
@@ -210,6 +211,10 @@ private fun toArabicDigits(n:Int):String = n.toString().map { ch ->
     var menuVerses by remember { mutableStateOf<List<Verse>>(emptyList()) }
     var selectedMenuVerse by remember { mutableStateOf<Verse?>(null) }
     var tafsirVerse by remember { mutableStateOf<Verse?>(null) }
+    var checkpointVerse by remember { mutableStateOf<Verse?>(null) }
+    var autoScroll by remember { mutableStateOf(false) }
+    var lastSeen by remember { mutableIntStateOf(safeFirst) }
+    DisposableEffect(Unit) { onDispose { vm.pushHistory(p, lastSeen) } }
     var chromeVisible by remember { mutableStateOf(true) }
 
     val theme = p.value("paper", "sepia")
@@ -246,7 +251,11 @@ private fun toArabicDigits(n:Int):String = n.toString().map { ch ->
                         else state.scrollToItem((playback.id - 1).coerceIn(0, all.lastIndex))
                     }
                 }
+                LaunchedEffect(autoScroll) {
+                    while(autoScroll && !mushafPages) { state.scrollBy((p.value("scrollSpeed", "2").toFloatOrNull() ?: 2f)); kotlinx.coroutines.delay(16) }
+                }
                 LaunchedEffect(visible.id, curPageNum) {
+                    lastSeen = visible.id
                     vm.db.quranUser().savePosition(ReadingPosition(1, visible.id, System.currentTimeMillis()))
                     vm.db.quranUser().saveReadingLog(ReadingLog(LocalDate.now().toString(), if(mushafPages) curPageNum else visible.page))
                 }
@@ -290,7 +299,9 @@ private fun toArabicDigits(n:Int):String = n.toString().map { ch ->
                                 color = colors.onSurfaceVariant
                             )
                         }
-                        IconButton({ go("audio") }) { Icon(Icons.Outlined.Headphones, tr("Écoute","الاستماع","Listening")) }
+                        if(!mushafPages) IconButton({ autoScroll = !autoScroll }) { Icon(if(autoScroll) Icons.Outlined.PauseCircle else Icons.Outlined.SlowMotionVideo, tr("Défilement automatique","تمرير تلقائي","Auto-scroll"), tint = if(autoScroll) colors.primary else LocalContentColor.current) }
+                        IconButton({ go("goto") }) { Icon(Icons.Outlined.MyLocation, tr("Aller à","انتقال إلى","Go to")) }
+                        IconButton({ go("checkpoints") }) { Icon(Icons.Outlined.Flag, tr("Points de reprise","نقاط المتابعة","Checkpoints")) }
                         IconButton({ go("readerSettings") }) { Icon(Icons.Outlined.Tune, tr("Lecture","القراءة","Reading")) }
                         IconButton({ go("marks") }) { Icon(Icons.Outlined.Bookmarks, tr("Marque-pages","العلامات","Bookmarks")) }
                     }
@@ -408,7 +419,7 @@ private fun toArabicDigits(n:Int):String = n.toString().map { ch ->
                         }
                     }
                 }
-                PlayerControls(vm, p, go, true)
+                ReaderPlayer(vm, p, go, visible.id)
             }
         }
     }
@@ -438,6 +449,7 @@ private fun toArabicDigits(n:Int):String = n.toString().map { ch ->
                 Item(Icons.Outlined.Headphones, tr("Écouter à partir d’ici","استمع من هنا","Play from here"), click = {
                     Audio.command(ctx, "play", v.id, p.voice(), riwaya = riwaya); selectedMenuVerse = null
                 })
+                Item(Icons.Outlined.Flag, tr("Point de reprise","نقطة متابعة","Checkpoint"), click = { checkpointVerse = v; selectedMenuVerse = null })
                 Item(Icons.Outlined.Repeat, tr("Répéter","تكرار","Repeat"), click = { selectedMenuVerse = null; go("repeat${v.id}") })
                 Item(Icons.Outlined.Psychology, tr("Mémoriser (Hifz)","إضافة للحفظ","Add to Hifz"), click = {
                     scope.launch { vm.db.hifz().save(HifzItem(v.id, v.s, v.n, 0, LocalDate.now().toString())) }
@@ -453,6 +465,8 @@ private fun toArabicDigits(n:Int):String = n.toString().map { ch ->
             }
         }
     }
+
+    checkpointVerse?.let { v -> CheckpointDialog(vm, p, v) { checkpointVerse = null } }
 
     tafsirVerse?.let { v ->
         val tafsirText by produceState<String?>(null, v.s, v.n) {
