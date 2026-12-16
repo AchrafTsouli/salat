@@ -42,7 +42,7 @@ class MainActivity:ComponentActivity() {
                     }
                 }
                 val playing by AdhanService.playing.collectAsState()
-                LaunchedEffect(p){kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){Planner.sync(applicationContext,p)}}
+                LaunchedEffect(p){kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){Planner.sync(applicationContext,p);com.tsouli.salat.widget.refreshWidget(applicationContext)}}
                 if(playing!=null)Ringing(playing!!)
                 else if(p.value("setup")!="true") Welcome(vm,p) else {Gps(vm,p,true); SalatRoot(vm)}
             }
@@ -54,7 +54,7 @@ class MainActivity:ComponentActivity() {
     val nav=rememberNavController()
     val preferences by vm.preferences.collectAsStateWithLifecycle()
     val p=preferences?:return
-    val go:(String)->Unit={route->nav.navigate(if(route=="quran"||route=="adhkar")route else "screen/$route"){launchSingleTop=true}}
+    val go:(String)->Unit={route->nav.navigate(if(route in listOf("quran","adhkar"))route else "screen/$route")}
     val current by nav.currentBackStackEntryAsState()
     val tabs=listOf("home","prayer","quran","adhkar","more")
     val labels=listOf(tr("Accueil","الرئيسية","Home"),tr("Prières","الصلاة","Prayers"),
@@ -179,6 +179,7 @@ class MainActivity:ComponentActivity() {
     Action(tr("Réinitialiser","إعادة الضبط","Reset"),danger=true){n=0}
     Spacer(Modifier.height(20.dp))
 }
+
 
 
 

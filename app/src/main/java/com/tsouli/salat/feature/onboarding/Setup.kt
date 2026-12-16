@@ -86,6 +86,17 @@ private fun Context.settings(action:String,pkg:Boolean=true) {
                     tr("Facultative en mode ville","اختيارية عند تحديد المدينة","Optional with a saved city"),ctx.gpsAllowed()){go("place")}
             }
         }
+        if(!setup){
+            var output by remember{mutableStateOf("")}
+            LaunchedEffect(Unit){
+                output=withContext(Dispatchers.IO){
+                    ctx.contentResolver.query(Uri.parse("content://com.tsouli.salat.prayer/next"),null,null,null,null)?.use {
+                        if(it.moveToFirst())Instant.ofEpochMilli(it.getLong(1)).atZone(ZoneId.systemDefault()).hm() else "—"
+                    }?:"—"
+                }
+            }
+            Panel{PairLine(tr("Donnée pour Atlas","بيانات Atlas","Atlas data"),output)}
+        }
         if(setup) Action(tr("Continuer","متابعة","Continue")){go("import")}
     }
 }
@@ -190,3 +201,4 @@ private fun Context.settings(action:String,pkg:Boolean=true) {
         }
     }
 }
+

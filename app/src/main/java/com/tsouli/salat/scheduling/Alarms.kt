@@ -120,7 +120,7 @@ class AlarmReceiver:BroadcastReceiver() {
                         "friday"->ctx.notice(id,p.localized("Vendredi","الجمعة","Friday"),p.localized("Al-Kahf et salawat","الكهف والصلاة على النبي","Al-Kahf and salawat"))
                     }
                 }
-                if(!test)Planner.sync(ctx,p)
+                if(!test){Planner.sync(ctx,p);com.tsouli.salat.widget.refreshWidget(ctx)}
                 if(intent.action==Intent.ACTION_BOOT_COMPLETED)Silence.restore(ctx)
             }finally{pending.finish()}
         }
@@ -214,3 +214,4 @@ class AdhanService:Service() {
         stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy()
     }
 }
+
