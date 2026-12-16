@@ -29,7 +29,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.*
 
-@Composable fun Ringing(state:Playing) {
+@Composable fun Ringing(state:Playing, vm:PreferencesModel, p:Preferences) {
     val activity = LocalContext.current as Activity
     DisposableEffect(Unit) {
         if(android.os.Build.VERSION.SDK_INT >= 27) {
@@ -87,6 +87,7 @@ import androidx.compose.ui.unit.*
                 color = Color.White
             )
             Action(tr("Arrêter l’adhan","إيقاف الأذان","Stop adhan"), dangerSolid = true) { activity.stopAudio() }
+            if(!state.test) GoPrayButtons(vm, p, state.i) { activity.stopAudio() }
             dua?.let { d ->
                 Surface(
                     shape = MaterialTheme.shapes.large,
@@ -108,6 +109,57 @@ import androidx.compose.ui.unit.*
     }
 }
 
+/** "I prayed" marks the prayer and stops the reminders; "I'm going" lets the app call again later. */
+@Composable fun GoPrayButtons(vm:PreferencesModel, p:Preferences, i:Int, after:() -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val date = java.time.LocalDate.now(p.schedule().place.zoneAt(java.time.LocalDate.now())).toString()
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.weight(1f)) {
+            Action(tr("J’ai prié","صليت","I prayed")) {
+                scope.launch {
+                    vm.db.logs().save(com.tsouli.salat.core.database.PrayerLog(date, i, "done"))
+                    GoPray.clear(ctx, i)
+                    after()
+                }
+            }
+        }
+        Box(Modifier.weight(1f)) {
+            Action(tr("J’y vais","سأقوم للصلاة","I’m going"), soft = true) {
+                GoPray.schedule(ctx, p, i, date)
+                after()
+            }
+        }
+    }
+}
+
+/** Full screen reached from the "go pray" notification (also over the lock screen). */
+@Composable fun GoPrayScreen(vm:PreferencesModel, p:Preferences, i:Int, close:() -> Unit) {
+    val activity = LocalContext.current as Activity
+    DisposableEffect(Unit) {
+        if(android.os.Build.VERSION.SDK_INT >= 27) { activity.setShowWhenLocked(true); activity.setTurnScreenOn(true) }
+        onDispose { if(android.os.Build.VERSION.SDK_INT >= 27) { activity.setShowWhenLocked(false); activity.setTurnScreenOn(false) } }
+    }
+    // An-Nisa' 4:103, read from the bundled Quran text (nothing typed by hand).
+    val verse = remember { vm.book.versesAll("hafs").find { it.s == 4 && it.n == 103 } }
+    val sky = Sky.entries[prayers.indexOf(i).coerceIn(0, 4)]
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(sky.start), Color(sky.end))))) {
+        Column(Modifier.fillMaxWidth().statusBarsPadding().padding(26.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            Text(name(i), style = fonts.headlineLarge, color = Color.White)
+            Text(tr("Laisse ce que tu fais et va prier","اترك ما بيدك وقم إلى الصلاة","Leave what you are doing and go pray"), style = fonts.titleMedium, color = Color.White, textAlign = TextAlign.Center)
+            verse?.let { v ->
+                Surface(shape = MaterialTheme.shapes.large, color = Color(0xff082022).copy(alpha = 0.56f)) {
+                    Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(v.text, style = fonts.bodyLarge.copy(textDirection = TextDirection.Rtl, lineHeight = 32.sp), color = Color.White, textAlign = TextAlign.Center)
+                        Pill(tr("An-Nisa’ 4:103","النساء ١٠٣","An-Nisa’ 4:103"), true)
+                    }
+                }
+            }
+            GoPrayButtons(vm, p, i) { close() }
+        }
+    }
+}
+
 @Composable fun Sound(vm:PreferencesModel,p:Preferences,i:Int) {
     val ctx=LocalContext.current
     val key="sound$i"
@@ -122,15 +174,22 @@ import androidx.compose.ui.unit.*
     DisposableEffect(Unit){onDispose{player?.release()}}
     Page {
         Panel {
-            Item(Icons.Outlined.Alarm,tr("Sonnerie système","نغمة النظام","System alarm"),click={vm.save(key,"")}){RadioButton(p.value(key).isEmpty(),null)}
-            Item(Icons.Outlined.Folder,tr("Fichier du téléphone","ملف من الهاتف","Phone file"),click={picker.launch(arrayOf("audio/*"))}){RadioButton(p.value(key).isNotEmpty(),null)}
+            val cur=p.value(key)
+            val def=if(i==0)"fajr_malmo" else "makkah1"
+            adhans.forEach{a->
+                val chosen=cur=="raw:${a.key}"||(cur.isEmpty()&&a.key==def)
+                Item(Icons.Outlined.Mosque,tr(a.fr,a.ar,a.en),a.credit,click={vm.save(key,"raw:${a.key}")}){RadioButton(chosen,null)}
+            }
+            Item(Icons.Outlined.Alarm,tr("Sonnerie système","نغمة النظام","System alarm"),click={vm.save(key,"system")}){RadioButton(cur=="system",null)}
+            Item(Icons.Outlined.Folder,tr("Fichier du téléphone","ملف من الهاتف","Phone file"),click={picker.launch(arrayOf("audio/*"))}){RadioButton(cur.isNotEmpty()&&cur!="system"&&!cur.startsWith("raw:"),null)}
             RangeSetting(vm,p,"volume$i",tr("Volume","مستوى الصوت","Volume"),60,1,100,"%")
             Toggle(vm,p,"fade$i",tr("Montée progressive","رفع تدريجي","Fade in"))
         }
         Action(if(player==null)tr("Écouter","استماع","Listen") else tr("Arrêter","إيقاف","Stop")){
             if(player!=null){player?.release();player=null}
             else runCatching{
-                val uri=if(p.value(key).isEmpty())RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) else Uri.parse(p.value(key))
+                player?.release()
+                val uri=ctx.adhanUri(p.value(key),i)
                 player=MediaPlayer.create(ctx,uri)!!.apply{
                     val vol=p.value("volume$i","60").toFloat()/100
                     setVolume(vol,vol)
@@ -155,6 +214,11 @@ import androidx.compose.ui.unit.*
         Toggle(vm,p,"adhkar0",tr("Adhkar · Fajr + 15 min","أذكار الصباح بعد الفجر بربع ساعة","Adhkar · Fajr + 15 min"))
         Toggle(vm,p,"adhkar3",tr("Adhkar · Asr + 15 min","أذكار المساء بعد العصر بربع ساعة","Adhkar · Asr + 15 min"))
         Toggle(vm,p,"friday",tr("Rappel du vendredi","تذكير الجمعة","Friday reminder"))
+        Toggle(vm,p,"goPray",tr("Mode « Va prier » : rappel plein écran jusqu’à « J’ai prié »","وضع «قم إلى الصلاة»: تنبيه بملء الشاشة حتى «صليت»","“Go pray” mode: full-screen reminder until “I prayed”"))
+        if(p.value("goPray")=="true") {
+            RangeSetting(vm,p,"goPrayDelay",tr("Rappeler toutes les","التذكير كل","Remind every"),10,3,30)
+            RangeSetting(vm,p,"goPrayMax",tr("Nombre de rappels","عدد التذكيرات","Number of reminders"),3,1,6,"×")
+        }
         Item(Icons.AutoMirrored.Outlined.VolumeOff,tr("Silence","الوضع الصامت","Silence"),click={go("silence")})
         Action(if(testing)tr("Annuler le test","إلغاء التجربة","Cancel test") else tr("Tester dans 6 secondes","تجربة بعد 6 ثوان","Test in 6 seconds"),soft=true){
             if(testing){ctx.stopAudio();testing=false}else{testing=ctx.testOnce();error=!testing}

@@ -28,6 +28,27 @@ fun Context.open(id:Int,action:String="open",route:String="")=PendingIntent.getA
 private fun Context.event(id:Int,i:Int=0,kind:String="prayer",date:String="")=PendingIntent.getBroadcast(this,id,
     Intent(this,AlarmReceiver::class.java).setAction("salat.$id").putExtra("id",id).putExtra("i",i)
         .putExtra("kind",kind).putExtra("date",date),FLAGS)
+/** Adhan recordings bundled in res/raw (Wikimedia Commons, free licences; credited in About). */
+data class Adhan(val key:String,val res:Int,val fr:String,val ar:String,val en:String,val credit:String)
+val adhans=listOf(
+    Adhan("makkah1",R.raw.adhan_makkah1,"Makkah · Masjid al-Haram","مكة · المسجد الحرام","Makkah · Masjid al-Haram","Seyfula Islam · CC BY 3.0"),
+    Adhan("makkah2",R.raw.adhan_makkah2,"Makkah · Maghrib","مكة · أذان المغرب","Makkah · Maghrib","3omar Faruq · CC BY 3.0"),
+    Adhan("casablanca",R.raw.adhan_casablanca,"Casablanca · Mosquée Hassan II","الدار البيضاء · مسجد الحسن الثاني","Casablanca · Hassan II Mosque","Fraguando · CC BY-SA 4.0"),
+    Adhan("fakhri",R.raw.adhan_fakhri,"Sabah Fakhri (Alep)","صباح فخري (حلب)","Sabah Fakhri (Aleppo)","Domaine public"),
+    Adhan("azeez",R.raw.adhan_azeez,"Aaqib Azeez (court)","عاقب عزيز (قصير)","Aaqib Azeez (short)","Atcovi · CC0"),
+    Adhan("call",R.raw.adhan_call,"Mahfoudou","محفوظو","Mahfoudou","Mahfoudou · CC BY-SA 4.0"),
+    Adhan("fajr_malmo",R.raw.adhan_fajr_malmo,"Adhan du Fajr (Malmö)","أذان الفجر (مالمو)","Fajr adhan (Malmö)","Islamic Center Malmö · CC BY 3.0"),
+)
+/** "" = default bundled adhan (Fajr one for Fajr), "system" = phone alarm tone, "raw:key" = bundled, else a file URI. */
+fun Context.adhanUri(source:String,i:Int):Uri {
+    fun raw(res:Int)=Uri.parse("android.resource://$packageName/$res")
+    return when {
+        source=="system"->RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+        source.startsWith("raw:")->raw((adhans.find{it.key==source.removePrefix("raw:")}?:adhans[0]).res)
+        source.isEmpty()->raw(if(i==0)R.raw.adhan_fajr_malmo else R.raw.adhan_makkah1)
+        else->Uri.parse(source)
+    }
+}
 fun Context.canRing()=Build.VERSION.SDK_INT<31||getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
 fun Context.testOnce():Boolean {
     if(!canRing()||!getSystemService(NotificationManager::class.java).areNotificationsEnabled())return false
@@ -53,6 +74,43 @@ fun Context.notice(id:Int,title:String,body:String,persistent:Boolean=false,rout
     if(manager.areNotificationsEnabled())manager.notify(id,NotificationCompat.Builder(this,group)
         .setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle(title).setContentText(body)
         .setOnlyAlertOnce(true).setContentIntent(open(id,"open",route)).setOngoing(persistent).setAutoCancel(!persistent).build())
+}
+
+/**
+ * "Go pray": after the adhan, the app keeps calling (full screen) every few minutes until the
+ * prayer is marked as prayed, at most goPrayMax times. Ids: 960+i alarm/notification,
+ * 970+i "prayed" action, 980+i "later" action.
+ */
+object GoPray {
+    private fun prefs(ctx:Context)=ctx.getSharedPreferences("gopray",Context.MODE_PRIVATE)
+    fun schedule(ctx:Context,p:Preferences,i:Int,date:String,first:Boolean=false) {
+        if(i !in prayers)return
+        val key="$date-$i"
+        if(first)prefs(ctx).edit().clear().apply()
+        val count=prefs(ctx).getInt(key,0)
+        if(count>=p.value("goPrayMax","3").toIntOrNull()?.coerceIn(1,6)?:3)return
+        val delay=(p.value("goPrayDelay","10").toLongOrNull()?:10L).coerceIn(3,30)
+        runCatching{ctx.getSystemService(AlarmManager::class.java).setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,
+            System.currentTimeMillis()+delay*60000,ctx.event(960+i,i,"nudge",date))}
+    }
+    fun bump(ctx:Context,i:Int,date:String)=prefs(ctx).edit().putInt("$date-$i",prefs(ctx).getInt("$date-$i",0)+1).apply()
+    fun clear(ctx:Context,i:Int) {
+        ctx.getSystemService(AlarmManager::class.java).cancel(ctx.event(960+i))
+        ctx.getSystemService(NotificationManager::class.java).cancel(960+i)
+        prefs(ctx).edit().clear().apply()
+    }
+    /** Full-screen call to go and pray, with "Prayed" / "Later" buttons. */
+    fun notify(ctx:Context,p:Preferences,i:Int,date:String,text:String) {
+        ctx.alertChannel("Priere",NotificationManager.IMPORTANCE_HIGH)
+        val open=ctx.open(960+i,"gopray","gopray$i")
+        val n=NotificationCompat.Builder(ctx,"Priere").setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER).setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setContentTitle(p.prayerLabel(i)).setContentText(text).setContentIntent(open).setFullScreenIntent(open,true)
+            .setAutoCancel(true).setDefaults(NotificationCompat.DEFAULT_ALL)
+            .addAction(0,p.localized("J’ai prié","صليت","I prayed"),ctx.event(970+i,i,"mark",date))
+            .addAction(0,p.localized("Plus tard","لاحقاً","Later"),ctx.event(980+i,i,"later",date)).build()
+        if(ctx.getSystemService(NotificationManager::class.java).areNotificationsEnabled())ctx.getSystemService(NotificationManager::class.java).notify(960+i,n)
+    }
 }
 
 object Planner {
@@ -111,7 +169,7 @@ class AlarmReceiver:BroadcastReceiver() {
                 val test=id==TEST&&kind=="test"
                 if(test) ctx.getSystemService(AlarmManager::class.java).cancel(ctx.event(TEST))
                 if(kind=="restore"||kind=="unmute")Silence.restore(ctx)
-                if(test||p.value("enabled")=="true") {
+                if(test||p.value("enabled")=="true"||kind=="mark"||kind=="later") {
                     val label=p.prayerLabel(i)
                     when(kind) {
                         "test","prayer"->{
@@ -121,9 +179,17 @@ class AlarmReceiver:BroadcastReceiver() {
                                     .onFailure{ctx.notice(904,"Salat",label)}
                             } else if(p.value("mode$i")=="notify")ctx.notice(id,"Salat",label)
                             if(!test&&p.value("silence")=="true")Silence.begin(ctx,p,i)
+                            if(!test&&p.value("goPray")=="true")GoPray.schedule(ctx,p,i,date,first=true)
                         }
+                        "nudge"->if(db.logs().range(date,date).first().none{it.prayer==i&&it.status!="missed"}){
+                            GoPray.bump(ctx,i,date)
+                            GoPray.notify(ctx,p,i,date,p.localized("Laisse ce que tu fais et va prier","اترك ما بيدك وقم إلى الصلاة","Leave what you are doing and go pray"))
+                            GoPray.schedule(ctx,p,i,date)
+                        }
+                        "mark"->{db.logs().save(com.tsouli.salat.core.database.PrayerLog(date,i,"done"));GoPray.clear(ctx,i);ctx.getSystemService(NotificationManager::class.java).cancel(120+i)}
+                        "later"->ctx.getSystemService(NotificationManager::class.java).cancel(960+i)
                         "before"->ctx.notice(id,label,p.localized("Dans","بعد","In")+" "+p.value("lead$i","10")+p.localized(" min"," دقيقة"," min"))
-                        "after"->if(db.logs().range(date,date).first().none{it.prayer==i}) ctx.notice(id,label,p.localized("Avez-vous prié ?","هل صليت؟","Have you prayed?"))
+                        "after"->if(db.logs().range(date,date).first().none{it.prayer==i}) GoPray.notify(ctx,p,i,date,p.localized("Avez-vous prié ?","هل صليت؟","Have you prayed?"))
                         "adhkar"->ctx.notice(id,"Salat",if(i==0)p.localized("Adhkar du matin","أذكار الصباح","Morning adhkar") else p.localized("Adhkar du soir","أذكار المساء","Evening adhkar"),route=if(i==0)"dhikr27" else "dhikr-2")
                         "friday"->ctx.notice(id,p.localized("Vendredi","الجمعة","Friday"),p.localized("Al-Kahf et salawat","الكهف والصلاة على النبي","Al-Kahf and salawat"))
                         "suhour"->ctx.notice(id,p.localized("Suhour","السحور","Suhoor"),p.localized("Imsak dans 30 min","الإمساك بعد 30 دقيقة","Imsak in 30 min"),route="ramadan")
@@ -174,12 +240,9 @@ class AdhanService:Service() {
     @Inject lateinit var store:DataStore<Preferences>
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main)
     private var player:MediaPlayer?=null
-    private val off=object:BroadcastReceiver(){override fun onReceive(c:Context,intent:Intent){stopSelf()}}
+    // The adhan used to stop on ACTION_SCREEN_OFF, so it was cut as soon as the screen timed out.
+    // It now plays to the end; Stop (notification), Back or a volume key on the adhan screen end it.
     override fun onBind(intent:Intent?)=null
-    override fun onCreate(){
-        super.onCreate()
-        ContextCompat.registerReceiver(this,off,IntentFilter(Intent.ACTION_SCREEN_OFF),ContextCompat.RECEIVER_NOT_EXPORTED)
-    }
     override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int {
         if(intent?.action=="stop"){stopSelf();return START_NOT_STICKY}
         val i=intent?.getIntExtra("i",0)?:0
@@ -197,8 +260,8 @@ class AdhanService:Service() {
             val p=store.data.first()
             val title=if(test)"Salat · Test" else p.prayerLabel(i)
             startForeground(PLAY,builder.setContentTitle(title).addAction(0,p.localized("Arrêter","إيقاف","Stop"),stop).build())
-            val source=if(test)"" else p.value("sound$i")
-            val uri=if(source.isEmpty())RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) else Uri.parse(source)
+            val source=p.value("sound$i")
+            val uri=adhanUri(source,i)
             val vol=if(test).10f else p.value("volume$i","60").toFloat()/100
             val fade=!test&&p.value("fade$i")=="true"
             runCatching{
@@ -207,7 +270,8 @@ class AdhanService:Service() {
                     mp.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
                     mp.setDataSource(this@AdhanService,uri)
                     mp.setOnCompletionListener{stopSelf()}
-                    mp.setOnErrorListener{_,_,_->stopSelf();true}
+                    // A deleted phone file falls back to the bundled adhan instead of silence.
+                    mp.setOnErrorListener{_,_,_->if(source.isNotEmpty()&&!test){runCatching{mp.reset();mp.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build());mp.setDataSource(this@AdhanService,adhanUri("",i));mp.prepareAsync()}.onFailure{stopSelf()}}else stopSelf();true}
                     mp.setOnPreparedListener{
                         val start=if(fade)0f else vol
                         it.setVolume(start,start);it.start()
@@ -222,7 +286,7 @@ class AdhanService:Service() {
         return START_NOT_STICKY
     }
     override fun onDestroy(){
-        scope.cancel();unregisterReceiver(off);player?.release();playing.value=null
+        scope.cancel();player?.release();playing.value=null
         stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy()
     }
 }

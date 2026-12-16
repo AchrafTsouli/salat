@@ -23,13 +23,14 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 
 fun Preferences.schedule():Schedule {
     val city=cities.find{it.code.toString()==value("city")}?:cities.first()
-    val place=if(value("city")=="gps") Place(0,value("gpsLabel","GPS"),value("gpsLabel","GPS"),value("lat").toDouble(),value("lon").toDouble(),value("zone","Africa/Casablanca")) else city
+    val place=if(value("city")=="gps"||value("city")=="custom") Place(0,value("gpsLabel","GPS"),value("gpsLabel","GPS"),value("lat").toDouble(),value("lon").toDouble(),value("zone","Africa/Casablanca")) else city
     return Schedule(place,List(6){value("adj$it","0").toInt()},value("method",if(place.zone=="Africa/Casablanca")"MA" else "MWL"),value("hanafi")=="true")
 }
 fun ZonedDateTime.hm()="\u2066"+format(DateTimeFormatter.ofPattern("HH:mm",Locale.ROOT))+"\u2069"
@@ -86,6 +87,52 @@ fun countdown(seconds:Long)="\u2066"+String.format(Locale.ROOT,"%02d:%02d:%02d",
         } else {
             Box(Modifier.size(8.dp).clip(CircleShape).background(if(highlight) colors.primary else colors.onSurfaceVariant.copy(alpha = 0.35f)))
         }
+    }
+}
+
+/**
+ * A prayer is never checked by a single brush of the finger: a tap asks how it was prayed (or
+ * clears it), and a prayer whose time has not come yet cannot be marked at all.
+ */
+@Composable fun PrayerCheck(vm:PreferencesModel, date:LocalDate, i:Int, entry:PrayerLog?, reached:Boolean, highlight:Boolean) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var asking by remember { mutableStateOf(false) }
+    val notYet = tr("Pas encore l’heure de cette prière","لم يحن وقت هذه الصلاة بعد","This prayer’s time has not come yet")
+    PrayerCircleCheck(entry != null && entry.status != "missed", highlight, name(i)) {
+        if(!reached && entry == null) android.widget.Toast.makeText(ctx, notYet, android.widget.Toast.LENGTH_SHORT).show() else asking = true
+    }
+    if(asking) {
+        fun pick(status:String?) {
+            asking = false
+            scope.launch {
+                if(status == null) entry?.let { vm.db.logs().remove(it) }
+                else vm.db.logs().save(PrayerLog(date.toString(), i, status))
+            }
+        }
+        AlertDialog(
+            onDismissRequest = { asking = false },
+            title = { Text(name(i)) },
+            text = {
+                Column {
+                    listOf(
+                        "done" to tr("Priée à l’heure","صليتها في وقتها","Prayed on time"),
+                        "group" to tr("Priée en groupe (jamaʿa)","صليتها في جماعة","Prayed in congregation"),
+                        "late" to tr("Priée en retard","صليتها متأخرة","Prayed late"),
+                        "missed" to tr("Manquée (à rattraper)","فاتتني (قضاء)","Missed (to make up)"),
+                    ).forEach { (status, label) ->
+                        Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { pick(status) }.padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(entry?.status == status, null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(label)
+                        }
+                    }
+                }
+            },
+            confirmButton = { if(entry != null) TextButton({ pick(null) }) { Text(tr("Effacer","مسح","Clear")) } },
+            dismissButton = { TextButton({ asking = false }) { Text(tr("Annuler","إلغاء","Cancel")) } },
+        )
     }
 }
 
@@ -213,12 +260,7 @@ fun countdown(seconds:Long)="\u2066"+String.format(Locale.ROOT,"%02d:%02d:%02d",
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        PrayerCircleCheck(done, isNext, name(i)) {
-                            scope.launch {
-                                if(entry != null) vm.db.logs().remove(entry)
-                                else vm.db.logs().save(PrayerLog(day.toString(), i, "done"))
-                            }
-                        }
+                        PrayerCheck(vm, day, i, entry, times[i].toInstant() <= now, isNext)
                         Text(
                             name(i),
                             style = fonts.labelSmall,
@@ -370,13 +412,7 @@ fun countdown(seconds:Long)="\u2066"+String.format(Locale.ROOT,"%02d:%02d:%02d",
                             )
                         }
                         Spacer(Modifier.width(6.dp))
-                        PrayerCircleCheck(done, isCurrent, name(i)) {
-                            val d = date.toString()
-                            scope.launch {
-                                if(entry == null) vm.db.logs().save(PrayerLog(d, i, "done"))
-                                else vm.db.logs().remove(entry)
-                            }
-                        }
+                        PrayerCheck(vm, date, i, entry, times[i].toInstant() <= now, isCurrent)
                     }
                 }
             }

@@ -1,5 +1,6 @@
 package com.tsouli.salat.feature
 
+import kotlinx.coroutines.*
 import com.tsouli.salat.*
 import com.tsouli.salat.core.datastore.*
 import com.tsouli.salat.core.designsystem.*
@@ -143,22 +144,56 @@ private fun shareTable(context:android.content.Context,place:Place,names:List<St
 }
 @Composable fun PlaceOptions(vm:PreferencesModel,p:Preferences) {
     var query by remember{mutableStateOf("")}
+    val ctx=androidx.compose.ui.platform.LocalContext.current
+    val scope=rememberCoroutineScope()
+    var world by remember{mutableStateOf<List<android.location.Address>?>(null)}
+    var searching by remember{mutableStateOf(false)}
+    val lang=Language.current
     Page {
         Gps(vm,p)
-        OutlinedTextField(query,{query=it},Modifier.fillMaxWidth(),label={Text(tr("Ville","المدينة","City"))},singleLine=true)
+        val place=p.schedule().place
+        if(p.value("city")=="gps"||p.value("city")=="custom")Pill("${place.name} · ${p.schedule().method} · ${place.zone}")
+        OutlinedTextField(query,{query=it;world=null},Modifier.fillMaxWidth(),label={Text(tr("Ville (partout dans le monde)","المدينة (في أي مكان في العالم)","City (anywhere in the world)"))},singleLine=true)
+        if(query.length>=2)Action(tr("Rechercher dans le monde","البحث في العالم","Search worldwide"),soft=true){
+            searching=true
+            scope.launch {
+                world=withContext(Dispatchers.IO){ runCatching{
+                    @Suppress("DEPRECATION") android.location.Geocoder(ctx,java.util.Locale.forLanguageTag(lang)).getFromLocationName(query,8)
+                }.getOrNull().orEmpty() }
+                searching=false
+            }
+        }
+        if(searching)LinearProgressIndicator(Modifier.fillMaxWidth())
+        world?.let{list->
+            Panel {
+                if(list.isEmpty())Text(tr("Aucun lieu trouvé (Internet requis pour la recherche mondiale)","لم يتم العثور على مكان (يلزم الإنترنت)","No place found (Internet needed for worldwide search)"))
+                list.forEach{a->
+                    val label=a.locality?:a.subAdminArea?:a.adminArea?:a.featureName?:query
+                    Item(Icons.Outlined.Public,label,listOfNotNull(a.adminArea,a.countryName).distinct().joinToString(" · "),click={
+                        scope.launch{
+                            vm.update(withContext(Dispatchers.IO){ctx.placePrefs(a.latitude,a.longitude,"custom",p,label,a.countryCode)})
+                            world=null;query=""
+                        }
+                    })
+                }
+            }
+        }
         Panel {
-            if(cities.none{it.name.contains(query,true)||it.arabic.contains(query)})Text(tr("Aucun résultat","لا نتائج","No results"))
+            if(cities.none{it.name.contains(query,true)||it.arabic.contains(query)})Text(tr("Aucune ville marocaine — utilisez la recherche mondiale","لا مدينة مغربية — استعمل البحث العالمي","No Moroccan city — use worldwide search"))
             cities.filter{it.name.contains(query,true)||it.arabic.contains(query)}.forEach { city->
-                Item(Icons.Outlined.LocationOn,if(Language.current=="ar")city.arabic else city.name,click={vm.save("city",city.code)}) {
+                Item(Icons.Outlined.LocationOn,if(Language.current=="ar")city.arabic else city.name,click={vm.update(if(p.value("methodAuto")=="false")mapOf("city" to city.code.toString()) else mapOf("city" to city.code.toString(),"method" to "MA"))}) {
                     if(city.code==p.schedule().place.code) Icon(Icons.Outlined.Check,null,tint=colors.primary)
                 }
             }
         }
         Panel {
             Text(tr("Méthode","طريقة الحساب","Calculation method"),style=fonts.titleMedium)
-            listOf("MA" to tr("Maroc","المغرب","Morocco"),"MWL" to tr("Ligue islamique mondiale","رابطة العالم الإسلامي","Muslim World League"),"SA" to tr("Umm al-Qura","أم القرى","Umm al-Qura")).forEach{(code,label)->
-                Row(Modifier.fillMaxWidth().clickable{vm.save("method",code)},verticalAlignment=Alignment.CenterVertically){
-                    RadioButton(p.schedule().method==code,{vm.save("method",code)});Text(label)
+            listOf("MA" to tr("Maroc (Habous)","المغرب (الأوقاف)","Morocco (Habous)"),"MWL" to tr("Ligue islamique mondiale","رابطة العالم الإسلامي","Muslim World League"),"SA" to tr("Umm al-Qura","أم القرى","Umm al-Qura"),
+                "EG" to tr("Égypte","الهيئة المصرية","Egyptian"),"PK" to tr("Karachi","كراتشي","Karachi"),"DU" to tr("Dubaï","دبي","Dubai"),"KW" to tr("Koweït","الكويت","Kuwait"),"QA" to tr("Qatar","قطر","Qatar"),
+                "SG" to tr("Singapour","سنغافورة","Singapore"),"TR" to tr("Turquie (Diyanet)","تركيا","Turkey"),"NA" to tr("Amérique du Nord (ISNA)","أمريكا الشمالية","North America (ISNA)"),"MC" to tr("Moonsighting Committee","لجنة رؤية الهلال","Moonsighting Committee")).forEach{(code,label)->
+                val pick={vm.update(mapOf("method" to code,"methodAuto" to "false"))}
+                Row(Modifier.fillMaxWidth().clickable{pick()},verticalAlignment=Alignment.CenterVertically){
+                    RadioButton(p.schedule().method==code,{pick()});Text(label)
                 }
             }
             Toggle(vm,p,"hanafi",tr("Asr hanafite","العصر الحنفي","Hanafi Asr"))

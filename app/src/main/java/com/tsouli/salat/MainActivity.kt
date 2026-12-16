@@ -38,6 +38,10 @@ class MainActivity:ComponentActivity() {
     private val pendingRoute = mutableStateOf<String?>(null)
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if(com.tsouli.salat.scheduling.AdhanService.playing.value != null && (event.keyCode == KeyEvent.KEYCODE_VOLUME_UP || event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)) {
+            if(event.action == KeyEvent.ACTION_DOWN) stopAudio()
+            return true
+        }
         if(TasbihVolumeBus.active && (event.keyCode == KeyEvent.KEYCODE_VOLUME_UP || event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)) {
             if(event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
                 TasbihVolumeBus.taps.tryEmit(Unit)
@@ -80,7 +84,7 @@ class MainActivity:ComponentActivity() {
                         com.tsouli.salat.widget.refreshWidget(applicationContext)
                     }
                 }
-                if(playing!=null)Ringing(playing!!)
+                if(playing!=null)Ringing(playing!!,vm,p)
                 else if(p.value("setup")!="true") Welcome(vm,p) else {Gps(vm,p,true); SalatRoot(vm, pendingRoute)}
             }
         }
@@ -226,6 +230,7 @@ class MainActivity:ComponentActivity() {
                     page=="settings"->tr("Réglages","الإعدادات","Settings")
                     page=="silence"->tr("Silence","الوضع الصامت","Silence")
                     page.startsWith("sound")->tr("Son de l’adhan","صوت الأذان","Adhan sound")
+                    page.startsWith("gopray")->tr("Va prier","قم إلى الصلاة","Go pray")
                     page=="status"->tr("État du système","حالة النظام","System status")
                     page=="qibla"->tr("Qibla","القبلة","Qibla")
                     page=="calibrate"->tr("Calibration","المعايرة","Calibration")
@@ -271,6 +276,7 @@ class MainActivity:ComponentActivity() {
                         page=="goto"->Jump(vm,p,go)
                         page=="silence"->SilentMode(vm,p)
                         page.startsWith("sound")->Sound(vm,p,page.last().digitToInt())
+                        page.startsWith("gopray")->GoPrayScreen(vm,p,page.drop(6).toIntOrNull()?:0){nav.popBackStack()}
                         page=="status"->Permissions(go)
                         page=="qibla"->Compass(p,go)
                         page=="calibrate"->Calibration()

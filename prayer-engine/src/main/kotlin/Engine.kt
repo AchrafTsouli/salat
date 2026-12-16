@@ -54,6 +54,15 @@ data class Schedule(val place:Place,val offsets:List<Int> = List(6){0},val metho
         val params=when(method) {
             "MWL"->CalculationMethod.MUSLIM_WORLD_LEAGUE.parameters
             "SA"->CalculationMethod.UMM_AL_QURA.parameters
+            "EG"->CalculationMethod.EGYPTIAN.parameters
+            "PK"->CalculationMethod.KARACHI.parameters
+            "DU"->CalculationMethod.DUBAI.parameters
+            "KW"->CalculationMethod.KUWAIT.parameters
+            "QA"->CalculationMethod.QATAR.parameters
+            "SG"->CalculationMethod.SINGAPORE.parameters
+            "TR"->CalculationMethod.TURKEY.parameters
+            "NA"->CalculationMethod.NORTH_AMERICA.parameters
+            "MC"->CalculationMethod.MOON_SIGHTING_COMMITTEE.parameters
             else->CalculationMethod.OTHER.parameters.copy(fajrAngle=19.0,ishaAngle=17.0)
         }.copy(madhab=if(hanafi)Madhab.HANAFI else Madhab.SHAFI)
         val pt=PrayerTimes(Coordinates(place.lat,place.lon),DateComponents(date.year,date.monthValue,date.dayOfMonth),params)

@@ -101,7 +101,43 @@ private fun Context.settings(action:String,pkg:Boolean=true) {
         if(setup) Action(tr("Continuer","متابعة","Continue")){go("import")}
     }
 }
+/** Usual calculation method per country (the user can still change it by hand). */
+fun methodFor(country:String?)=when(country?.uppercase()) {
+    "MA"->"MA"
+    "SA","YE"->"SA"
+    "EG","SD","LY","SY","LB","JO","PS","IQ"->"EG"
+    "AE","OM","BH"->"DU"
+    "KW"->"KW"
+    "QA"->"QA"
+    "PK","IN","BD","AF"->"PK"
+    "SG","MY","ID","BN"->"SG"
+    "TR"->"TR"
+    "US","CA"->"NA"
+    else->"MWL"
+}
+
+/**
+ * Preferences for a place anywhere in the world: real name (Geocoder), Morocco zone/method or the
+ * phone's zone and the country's usual method. Blocking: call from Dispatchers.IO.
+ */
+fun android.content.Context.placePrefs(lat:Double, lon:Double, kind:String, p:Preferences, knownName:String?=null, knownCountry:String?=null):Map<String,String> {
+    val found = if(knownName != null) null else runCatching {
+        @Suppress("DEPRECATION") android.location.Geocoder(this, Locale.forLanguageTag(p.value("language","fr"))).getFromLocation(lat, lon, 1)?.firstOrNull()
+    }.getOrNull()
+    val country = knownCountry ?: found?.countryCode
+    val nearest = cities.minBy { it.direction(lat, lon).km }
+    val nearMorocco = nearest.direction(lat, lon).km < 8
+    val morocco = country == "MA" || (country == null && nearMorocco)
+    val label = knownName ?: found?.let { it.locality ?: it.subAdminArea ?: it.adminArea }
+        ?: if(nearMorocco) (if(p.value("language","fr") == "ar") nearest.arabic else nearest.name) else "GPS"
+    val m = mutableMapOf("city" to kind, "gpsLabel" to label, "lat" to lat.toString(), "lon" to lon.toString(),
+        "zone" to if(morocco) "Africa/Casablanca" else ZoneId.systemDefault().id)
+    if(p.value("methodAuto") != "false") m["method"] = methodFor(if(morocco) "MA" else country)
+    return m
+}
+
 @Composable fun Gps(vm:PreferencesModel,p:Preferences,auto:Boolean=false) {
+    val gpsScope = rememberCoroutineScope()
     val ctx=LocalContext.current
     var state by remember{mutableIntStateOf(0)}
     var requestId by remember{mutableIntStateOf(0)}
@@ -121,11 +157,9 @@ private fun Context.settings(action:String,pkg:Boolean=true) {
                 handler.removeCallbacksAndMessages(null)
                 val origin=p.schedule().place
                 if(!auto||origin.direction(loc.latitude,loc.longitude).km>8){
-                    val nearest=cities.minBy{it.direction(loc.latitude,loc.longitude).km}
-                    val close=nearest.direction(loc.latitude,loc.longitude).km<8
-                    vm.update(mapOf("city" to "gps","gpsLabel" to if(close)nearest.name else "GPS",
-                        "lat" to loc.latitude.toString(),"lon" to loc.longitude.toString(),
-                        "zone" to if(close)"Africa/Casablanca" else ZoneId.systemDefault().id))
+                    gpsScope.launch {
+                        vm.update(withContext(Dispatchers.IO){ ctx.placePrefs(loc.latitude,loc.longitude,"gps",p) })
+                    }
                 }
                 state=4
             }
