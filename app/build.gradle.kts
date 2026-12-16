@@ -50,5 +50,7 @@ dependencies {
     implementation("com.google.dagger:hilt-android:2.56.2")
     ksp("com.google.dagger:hilt-compiler:2.56.2")
     testImplementation(kotlin("test"))
+    testImplementation("org.json:json:20261213") // real org.json (Android's is a stub in unit tests)
+    testImplementation("org.xerial:sqlite-jdbc:3.55.0.0") // reads the bundled SQLite assets in unit tests
 }
 

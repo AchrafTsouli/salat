@@ -164,7 +164,9 @@ class MainActivity:ComponentActivity() {
                                     Triple("ramadan", Icons.Outlined.NightsStay, tr("Ramadan","رمضان","Ramadan")),
                                     Triple("mosques", Icons.Outlined.LocationOn, tr("Mosquées","المساجد","Mosques")),
                                     Triple("zakat", Icons.Outlined.Calculate, tr("Zakat","الزكاة","Zakat")),
-                                    Triple("names99", Icons.Outlined.AutoAwesome, tr("99 noms d’Allah","أسماء الله الحسنى","99 Names"))
+                                    Triple("names99", Icons.Outlined.AutoAwesome, tr("99 noms d’Allah","أسماء الله الحسنى","99 Names")),
+                                    Triple("library", Icons.Outlined.LocalLibrary, tr("Hadith & livres","الحديث والكتب","Hadith & books")),
+                                    Triple("guides", Icons.Outlined.Mosque, tr("Ahkam & ʿibadat","الأحكام والعبادات","Rulings & worship"))
                                 )
                                 Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
                                     tiles.chunked(2).forEach { pair ->
@@ -232,6 +234,11 @@ class MainActivity:ComponentActivity() {
                     page.startsWith("sound")->tr("Son de l’adhan","صوت الأذان","Adhan sound")
                     page.startsWith("gopray")->tr("Va prier","قم إلى الصلاة","Go pray")
                     page=="checkpoints"->tr("Points de reprise","نقاط المتابعة","Checkpoints")
+                    page=="library"||page.startsWith("hbook")||page.startsWith("hsec")->tr("Hadith & livres","الحديث والكتب","Hadith & books")
+                    page=="hsearch"->tr("Recherche de hadith","البحث في الحديث","Hadith search")
+                    page=="hfav"->tr("Favoris","المفضلة","Favourites")
+                    page=="guides"||page.startsWith("guide_")->tr("Ahkam & ʿibadat","الأحكام والعبادات","Rulings & worship")
+                    page.startsWith("tbook")||page.startsWith("tchap")->tr("Livres","الكتب","Books")
                     page=="groups"->tr("Groupes de sourates","مجموعات السور","Surah groups")
                     page=="status"->tr("État du système","حالة النظام","System status")
                     page=="qibla"->tr("Qibla","القبلة","Qibla")
@@ -279,6 +286,15 @@ class MainActivity:ComponentActivity() {
                         page=="silence"->SilentMode(vm,p)
                         page.startsWith("sound")->Sound(vm,p,page.last().digitToInt())
                         page=="checkpoints"->CheckpointsScreen(vm,p,go)
+                        page=="library"->com.tsouli.salat.feature.library.LibraryHome(vm,p,go)
+                        page=="hsearch"->com.tsouli.salat.feature.library.HadithSearchScreen(vm,p)
+                        page=="hfav"->com.tsouli.salat.feature.library.HadithFavouritesScreen(vm,p)
+                        page.startsWith("hbook")->com.tsouli.salat.feature.library.HadithBookScreen(vm,p,page.drop(5).toIntOrNull()?:1,go)
+                        page.startsWith("hsec")->page.drop(4).split('_').let{com.tsouli.salat.feature.library.HadithListScreen(vm,p,it[0].toIntOrNull()?:1,it.getOrNull(1)?.toIntOrNull()?:-1)}
+                        page=="guides"->com.tsouli.salat.feature.library.GuidesScreen(vm,go)
+                        page.startsWith("guide_")->com.tsouli.salat.feature.library.GuideScreen(vm,p,page.removePrefix("guide_"))
+                        page.startsWith("tbook")->com.tsouli.salat.feature.library.TextBookScreen(vm,page.drop(5).toIntOrNull()?:1,go)
+                        page.startsWith("tchap")->page.drop(5).split('_').let{com.tsouli.salat.feature.library.TextChapterScreen(vm,p,it[0].toIntOrNull()?:1,it.getOrNull(1)?.toIntOrNull()?:1,go)}
                         page=="groups"->GroupsScreen(vm,p,go)
                         page.startsWith("gopray")->GoPrayScreen(vm,p,page.drop(6).toIntOrNull()?:0){nav.popBackStack()}
                         page=="status"->Permissions(go)

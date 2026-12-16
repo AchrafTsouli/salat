@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
 @HiltViewModel
-class PreferencesModel @Inject constructor(private val store: DataStore<Preferences>, val db:SalatDb, val book:com.tsouli.salat.feature.Book):ViewModel() {
+class PreferencesModel @Inject constructor(private val store: DataStore<Preferences>, val db:SalatDb, val book:com.tsouli.salat.feature.Book, val library:com.tsouli.salat.feature.library.Library):ViewModel() {
     val preferences = store.data.stateIn(viewModelScope,SharingStarted.Eagerly,null)
     fun increment(key:String,limit:Int){
         val k=stringPreferencesKey(key)
