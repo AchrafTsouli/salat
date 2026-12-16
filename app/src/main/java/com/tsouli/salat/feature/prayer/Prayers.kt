@@ -131,6 +131,15 @@ fun countdown(seconds:Long)="\u2066"+String.format(Locale.ROOT,"%02d:%02d:%02d",
             Source()
         }}
         if(day.dayOfWeek==DayOfWeek.FRIDAY) Pill(tr("Vendredi · Al-Kahf","الجمعة · الكهف","Friday · Al-Kahf"),true)
+        islamicEventsOn(day, shift).forEach { ev ->
+            Panel(Modifier.clickable{go("dayDetail-$day")}) {
+                Row(verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                    Icon(Icons.Outlined.AutoAwesome, null, tint=colors.primary)
+                    Text(tr(ev.fr, ev.ar, ev.en), Modifier.weight(1f), style=fonts.titleSmall)
+                    Pill(day.hijri(shift), true)
+                }
+            }
+        }
     }
 }
 @Composable fun Days(vm:PreferencesModel,p:Preferences,go:(String)->Unit) {

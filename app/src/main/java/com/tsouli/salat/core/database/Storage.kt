@@ -26,6 +26,9 @@ data class DhikrFavorite(val entryId:Int)
 @Entity(tableName="tasbih_session", primaryKeys=["date"])
 data class TasbihSession(val date:String, val count:Int)
 
+@Entity(tableName="fast_log", primaryKeys=["date"])
+data class FastLog(val date:String, val kind:String, val status:String, val tarawih:Boolean = false)
+
 @Dao interface LogDao {
     @Query("SELECT * FROM prayer_log WHERE date BETWEEN :start AND :end")
     fun range(start:String,end:String):Flow<List<PrayerLog>>
@@ -64,6 +67,18 @@ data class TasbihSession(val date:String, val count:Int)
     suspend fun clearAll()
 }
 
+@Dao interface FastDao {
+    @Query("SELECT * FROM fast_log WHERE date BETWEEN :start AND :end ORDER BY date ASC")
+    fun range(start:String, end:String):Flow<List<FastLog>>
+    @Query("SELECT * FROM fast_log WHERE kind = :kind ORDER BY date ASC")
+    fun byKind(kind:String):Flow<List<FastLog>>
+    @Query("SELECT * FROM fast_log")
+    suspend fun all():List<FastLog>
+    @Upsert suspend fun save(entry:FastLog)
+    @Query("DELETE FROM fast_log WHERE date = :date")
+    suspend fun remove(date:String)
+}
+
 val MIGRATION_1_2 = object : Migration(1, 2) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("CREATE TABLE IF NOT EXISTS `dhikr_progress` (`date` TEXT NOT NULL, `groupId` INTEGER NOT NULL, `entryId` INTEGER NOT NULL, `count` INTEGER NOT NULL, PRIMARY KEY(`date`, `groupId`, `entryId`))")
@@ -72,14 +87,21 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
     }
 }
 
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS `fast_log` (`date` TEXT NOT NULL, `kind` TEXT NOT NULL, `status` TEXT NOT NULL, `tarawih` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`date`))")
+    }
+}
+
 @Database(
-    entities=[PrayerLog::class, DhikrProgress::class, DhikrFavorite::class, TasbihSession::class],
-    version=2
+    entities=[PrayerLog::class, DhikrProgress::class, DhikrFavorite::class, TasbihSession::class, FastLog::class],
+    version=3
 )
 abstract class SalatDb:RoomDatabase() {
     abstract fun logs():LogDao
     abstract fun dhikr():DhikrDao
     abstract fun tasbih():TasbihDao
+    abstract fun fasts():FastDao
 }
 
 val Context.preferences by preferencesDataStore("salat")
@@ -96,7 +118,7 @@ fun Context.salatDb():SalatDb =
 object Storage {
     @Provides @Singleton fun db(@ApplicationContext context:Context) =
         Room.databaseBuilder(context,SalatDb::class.java,"salat.db")
-            .addMigrations(MIGRATION_1_2)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .build()
     @Provides @Singleton fun settings(@ApplicationContext context:Context) = context.preferences
 }

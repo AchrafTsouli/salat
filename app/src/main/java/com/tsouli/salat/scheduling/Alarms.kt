@@ -80,8 +80,13 @@ object Planner {
             if(p.value("after$i")=="true")plan("after",2,20)
             if((i==0||i==3)&&p.value("adhkar$i")=="true")plan("adhkar",4,15)
             if(i==2&&time.dayOfWeek==DayOfWeek.FRIDAY&&p.value("friday")=="true")plan("friday",3,-60)
+            val sh=p.value("shift","0").toIntOrNull()?:0
+            val isRam=time.toLocalDate().lunar(sh).month==9
+            if(isRam&&i==0&&p.value("suhourReminder")=="true")plan("suhour",5,-40)
+            if(isRam&&i==4&&p.value("iftarReminder")=="true")plan("iftar",5,-10)
+            if(i==5&&p.value("fastReminder")=="true"&&recommendedFasts(time.toLocalDate().plusDays(1),sh).any{it!=FastKind.RAMADAN})plan("fast",5,0)
         }
-        for(index in 0..4)for(i in prayers){
+        for(index in 0..5)for(i in prayers){
             val id=100+index*10+i
             if(id !in used) alarm.cancel(ctx.event(id))
         }
@@ -120,6 +125,9 @@ class AlarmReceiver:BroadcastReceiver() {
                         "after"->if(db.logs().range(date,date).first().none{it.prayer==i}) ctx.notice(id,label,p.localized("Avez-vous prié ?","هل صليت؟","Have you prayed?"))
                         "adhkar"->ctx.notice(id,"Salat",if(i==0)p.localized("Adhkar du matin","أذكار الصباح","Morning adhkar") else p.localized("Adhkar du soir","أذكار المساء","Evening adhkar"),route=if(i==0)"dhikr27" else "dhikr-2")
                         "friday"->ctx.notice(id,p.localized("Vendredi","الجمعة","Friday"),p.localized("Al-Kahf et salawat","الكهف والصلاة على النبي","Al-Kahf and salawat"))
+                        "suhour"->ctx.notice(id,p.localized("Suhour","السحور","Suhoor"),p.localized("Imsak dans 30 min","الإمساك بعد 30 دقيقة","Imsak in 30 min"),route="ramadan")
+                        "iftar"->ctx.notice(id,p.localized("Iftar","الإفطار","Iftar"),p.localized("Rupture du jeûne dans 10 min","الإفطار بعد 10 دقائق","Iftar in 10 min"),route="ramadan")
+                        "fast"->ctx.notice(id,p.localized("Jeûne conseillé demain","صيام مستحب غداً","Recommended fast tomorrow"),p.localized("Pensez à l’intention du jeûne","تذكير بصيام الغد","Remember tomorrow’s voluntary fast"),route="calendar")
                     }
                 }
                 if(!test){Planner.sync(ctx,p);com.tsouli.salat.widget.refreshWidget(ctx)}
