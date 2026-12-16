@@ -14,3 +14,5 @@ La bibliothèque Batoul Apps adhan2 0.0.5 est sous licence MIT. La version 0.0.7
 Tests sur S25 réussis pour le lancement, [l’accueil](private/horaires-home.png), [le jour](private/horaires-day.png), [le détail de l’Asr](private/horaires-detail.png), la semaine et le mois. Les six heures du 16 décembre à Casablanca concordent. Le partage externe reste non déclenché. Les réglages d’alerte sont mémorisés, leur programmation ne fait pas partie de ce lot.
 
 Boussole Android testée en [français](private/qibla-fr.png) et [arabe](private/qibla-ar.png) pour Casablanca. Direction de 93,7° et distance de 4 824 km. [Animation de calibration](private/calibration.png) ouverte. La vibration à l’alignement nécessite une rotation physique du téléphone et reste à vérifier.
+
+Premier démarrage testé sur le S25, [bienvenue](private/welcome.png), [choix du lieu](private/place.png) et [autorisations](private/permissions.png). Casablanca est la ville de démonstration. Aucun accès à la localisation n’a été demandé. L’import Atlas est encore à faire. La vue d’import affiche provisoirement un état vide.

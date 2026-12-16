@@ -13,8 +13,12 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class PreferencesModel @Inject constructor(private val store: DataStore<Preferences>, val db:SalatDb):ViewModel() {
     val preferences = store.data.stateIn(viewModelScope,SharingStarted.Eagerly,null)
+    fun update(values:Map<String,String>){
+        viewModelScope.launch{store.edit{p->values.forEach{(k,v)->p[stringPreferencesKey(k)]=v}}}
+    }
     fun save(key:String,value:Any) {
         viewModelScope.launch { store.edit { it[stringPreferencesKey(key)]=value.toString() } }
     }
 }
 fun Preferences.value(name:String,default:String="")=this[stringPreferencesKey(name)]?:default
+

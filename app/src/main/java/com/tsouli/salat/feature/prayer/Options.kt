@@ -108,8 +108,10 @@ private fun shareTable(context:android.content.Context,place:Place,names:List<St
 @Composable fun PlaceOptions(vm:PreferencesModel,p:Preferences) {
     var query by remember{mutableStateOf("")}
     Page {
+        Gps(vm,p)
         OutlinedTextField(query,{query=it},Modifier.fillMaxWidth(),label={Text(tr("Ville","المدينة","City"))})
         Panel {
+            if(cities.none{it.name.contains(query,true)||it.arabic.contains(query)})Text(tr("Aucun résultat","لا نتائج","No results"))
             cities.filter{it.name.contains(query,true)||it.arabic.contains(query)}.forEach { city->
                 Item(Icons.Outlined.LocationOn,if(Language.current=="ar")city.arabic else city.name,click={vm.save("city",city.code)}) {
                     if(city.code==p.schedule().place.code) Icon(Icons.Outlined.Check,null)
@@ -125,4 +127,5 @@ private fun shareTable(context:android.content.Context,place:Place,names:List<St
         }
     }
 }
+
 

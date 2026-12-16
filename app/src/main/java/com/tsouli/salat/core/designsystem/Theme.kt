@@ -18,6 +18,7 @@ val Language=staticCompositionLocalOf { "fr" }
     val lang=Language.current
     val fmt=NumberFormat.getNumberInstance(Locale.forLanguageTag(if(lang=="ar") "ar-MA-u-nu-latn" else lang))
     fmt.maximumFractionDigits=1
+    if(lang=="ar" && fmt is java.text.DecimalFormat)fmt.decimalFormatSymbols=fmt.decimalFormatSymbols.apply{groupingSeparator=160.toChar()}
     val unit=tr(fr,ar,en)
     return "\u2066"+fmt.format(value)+(if(unit.isBlank()) "" else " "+unit)+"\u2069"
 }
@@ -55,3 +56,4 @@ val Night=darkColorScheme(
             shapes=Shapes(medium=RoundedCornerShape(15.dp),large=RoundedCornerShape(21.dp)),content=content)
     }
 }
+

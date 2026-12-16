@@ -40,7 +40,7 @@ class MainActivity:ComponentActivity() {
                         isAppearanceLightNavigationBars=light
                     }
                 }
-                SalatRoot(vm)
+                if(p.value("setup")!="true") Welcome(vm,p) else {Gps(vm,p,true); SalatRoot(vm)}
             }
         }
     }
@@ -92,6 +92,7 @@ class MainActivity:ComponentActivity() {
                 val page=entry.arguments?.getString("page")?:""
                 val label=when {
                     page.startsWith("detail")->name(page.last().digitToInt())
+                    page=="status"->tr("État du système","حالة النظام","System status")
                     page=="qibla"->tr("Qibla","القبلة","Qibla")
                     page=="calibrate"->tr("Calibration","المعايرة","Calibration")
                     page=="place"->tr("Lieu et méthode","الموقع والحساب","Location and method")
@@ -102,6 +103,7 @@ class MainActivity:ComponentActivity() {
                     Toolbar(label,{nav.popBackStack()})
                     when {
                         page=="week"||page=="month"->Timetable(p,page=="week")
+                        page=="status"->Permissions(go)
                         page=="qibla"->Compass(p,go)
                         page=="calibrate"->Calibration()
                         page=="place"->PlaceOptions(vm,p)
@@ -109,6 +111,7 @@ class MainActivity:ComponentActivity() {
                         page=="samples"->Page { Samples(vm) }
                         page=="settings"->Page {
                             Appearance(vm)
+                            Action(tr("État du système","حالة النظام","System status")){go("status")}
                             Action("Salat"){go("samples")}
                         }
                         else->Notice(tr("Module en préparation","قيد الإعداد","In development"))
@@ -166,6 +169,7 @@ class MainActivity:ComponentActivity() {
     Action(tr("Réinitialiser","إعادة الضبط","Reset"),danger=true){n=0}
     Spacer(Modifier.height(20.dp))
 }
+
 
 
 
