@@ -95,7 +95,9 @@ class MainActivity:ComponentActivity() {
     LaunchedEffect(pendingRoute.value) {
         val r = pendingRoute.value ?: return@LaunchedEffect
         pendingRoute.value = null
-        go(r)
+        // Any app can start MainActivity with a "route" extra: only a plain screen name is followed
+        // (a "/" or "?" would match no destination and make navigate() crash the app).
+        if (r.matches(Regex("[A-Za-z0-9_-]+"))) go(r)
     }
     val current by nav.currentBackStackEntryAsState()
     val tabs=listOf("home","prayer","quran","adhkar","more")
