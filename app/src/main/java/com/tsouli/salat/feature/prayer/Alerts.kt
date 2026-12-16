@@ -45,12 +45,22 @@ import android.app.Activity
         }
     }
     BackHandler{activity.stopAudio()}
+    val dua=remember{HisnData.byId(activity, 1061)}
     Box(Modifier.fillMaxSize().background(Color(Sky.entries[prayers.indexOf(state.i)].start))){
         Landscape(Sky.entries[prayers.indexOf(state.i)],Modifier.fillMaxWidth().aspectRatio(1.89f).align(Alignment.BottomCenter))
-        Column(Modifier.fillMaxWidth().padding(top=100.dp,start=30.dp,end=30.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(22.dp)){
+        Column(Modifier.fillMaxWidth().padding(top=76.dp,start=28.dp,end=28.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(18.dp)){
             Text(if(state.test)tr("Alarme de test","منبّه تجريبي","Test alarm") else name(state.i),style=fonts.headlineLarge,color=Color.White)
             Text(ZonedDateTime.now().hm(),style=fonts.headlineLarge.copy(fontSize=56.sp,lineHeight=70.sp),color=Color.White)
             Action(tr("Arrêter","إيقاف","Stop"),danger=true){activity.stopAudio()}
+            dua?.let { d ->
+                Pill(tr("Douaa après l’adhan","دعاء بعد الأذان","Dua after adhan"), true)
+                Text(
+                    d.text,
+                    style=fonts.bodyLarge.copy(textDirection=androidx.compose.ui.text.style.TextDirection.Rtl, lineHeight=28.sp),
+                    color=Color.White,
+                    textAlign=TextAlign.Center
+                )
+            }
         }
     }
 }
@@ -97,6 +107,8 @@ import android.app.Activity
         Toggle(vm,p,"enabled",tr("Activer les alarmes régulières","تفعيل المنبهات اليومية","Enable regular alarms"))
         Text(tr("Laissez désactivé si Atlas assure déjà les alertes.","اتركه معطلاً إذا كان Atlas ينبهك.","Keep off if Atlas already sends alerts."),style=fonts.bodySmall)
         Toggle(vm,p,"persistent",tr("Prochaine prière en notification","إشعار الصلاة المقبلة","Ongoing notification"))
+        Toggle(vm,p,"adhkar0",tr("Adhkar · Fajr + 15 min","أذكار الصباح بعد الفجر بربع ساعة","Adhkar · Fajr + 15 min"))
+        Toggle(vm,p,"adhkar3",tr("Adhkar · Asr + 15 min","أذكار المساء بعد العصر بربع ساعة","Adhkar · Asr + 15 min"))
         Toggle(vm,p,"friday",tr("Rappel du vendredi","تذكير الجمعة","Friday reminder"))
         Item(Icons.Outlined.VolumeOff,tr("Silence","الوضع الصامت","Silence"),click={go("silence")})
         Action(if(testing)tr("Annuler le test","إلغاء التجربة","Cancel test") else tr("Tester dans 6 secondes","تجربة بعد 6 ثوان","Test in 6 seconds"),soft=true){
@@ -123,3 +135,4 @@ import android.app.Activity
         if(Silence.until(ctx)>System.currentTimeMillis())Action(tr("Remettre le son","إعادة الصوت","Restore sound")){Silence.restore(ctx)}
     }
 }
+

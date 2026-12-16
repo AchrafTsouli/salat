@@ -23,8 +23,8 @@ import java.time.*
 private const val TEST=900
 private const val PLAY=901
 private const val FLAGS=PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-fun Context.open(id:Int,action:String="open")=PendingIntent.getActivity(this,id,Intent(this,MainActivity::class.java)
-    .setAction(action).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),FLAGS)
+fun Context.open(id:Int,action:String="open",route:String="")=PendingIntent.getActivity(this,id,Intent(this,MainActivity::class.java)
+    .setAction(action).apply{if(route.isNotEmpty())putExtra("route",route)}.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),FLAGS)
 private fun Context.event(id:Int,i:Int=0,kind:String="prayer",date:String="")=PendingIntent.getBroadcast(this,id,
     Intent(this,AlarmReceiver::class.java).setAction("salat.$id").putExtra("id",id).putExtra("i",i)
         .putExtra("kind",kind).putExtra("date",date),FLAGS)
@@ -46,13 +46,13 @@ fun Context.alertChannel(id:String,priority:Int=NotificationManager.IMPORTANCE_H
 }
 fun Preferences.localized(fr:String,ar:String,en:String)=when(value("language")){"ar"->ar;"en"->en;else->fr}
 fun Preferences.prayerLabel(i:Int)=localized("Fajr Chourouq Dohr Asr Maghrib Icha","الفجر الشروق الظهر العصر المغرب العشاء","Fajr Sunrise Dhuhr Asr Maghrib Isha").split(' ')[i]
-fun Context.notice(id:Int,title:String,body:String,persistent:Boolean=false) {
+fun Context.notice(id:Int,title:String,body:String,persistent:Boolean=false,route:String="") {
     val group=if(persistent)"Salat" else "Rappels"
     alertChannel(group,if(persistent)NotificationManager.IMPORTANCE_LOW else NotificationManager.IMPORTANCE_DEFAULT)
     val manager=getSystemService(NotificationManager::class.java)
     if(manager.areNotificationsEnabled())manager.notify(id,NotificationCompat.Builder(this,group)
         .setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle(title).setContentText(body)
-        .setOnlyAlertOnce(true).setContentIntent(open(id)).setOngoing(persistent).setAutoCancel(!persistent).build())
+        .setOnlyAlertOnce(true).setContentIntent(open(id,"open",route)).setOngoing(persistent).setAutoCancel(!persistent).build())
 }
 
 object Planner {
@@ -78,9 +78,10 @@ object Planner {
             if(p.value("mode$i","mute")!="mute"||p.value("silence")=="true"||p.value("persistent")=="true") plan("prayer",0,0)
             if(p.value("before$i")=="true")plan("before",1,-p.value("lead$i","10").toLong())
             if(p.value("after$i")=="true")plan("after",2,20)
+            if((i==0||i==3)&&p.value("adhkar$i")=="true")plan("adhkar",4,15)
             if(i==2&&time.dayOfWeek==DayOfWeek.FRIDAY&&p.value("friday")=="true")plan("friday",3,-60)
         }
-        for(index in 0..3)for(i in prayers){
+        for(index in 0..4)for(i in prayers){
             val id=100+index*10+i
             if(id !in used) alarm.cancel(ctx.event(id))
         }
@@ -117,6 +118,7 @@ class AlarmReceiver:BroadcastReceiver() {
                         }
                         "before"->ctx.notice(id,label,p.localized("Dans","بعد","In")+" "+p.value("lead$i","10")+p.localized(" min"," دقيقة"," min"))
                         "after"->if(db.logs().range(date,date).first().none{it.prayer==i}) ctx.notice(id,label,p.localized("Avez-vous prié ?","هل صليت؟","Have you prayed?"))
+                        "adhkar"->ctx.notice(id,"Salat",if(i==0)p.localized("Adhkar du matin","أذكار الصباح","Morning adhkar") else p.localized("Adhkar du soir","أذكار المساء","Evening adhkar"),route=if(i==0)"dhikr27" else "dhikr-2")
                         "friday"->ctx.notice(id,p.localized("Vendredi","الجمعة","Friday"),p.localized("Al-Kahf et salawat","الكهف والصلاة على النبي","Al-Kahf and salawat"))
                     }
                 }
@@ -214,4 +216,5 @@ class AdhanService:Service() {
         stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy()
     }
 }
+
 

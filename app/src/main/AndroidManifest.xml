@@ -21,6 +21,20 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/next"/>
         </receiver>
+        <receiver android:name=".widget.TasbihReceiver" android:exported="true" android:label="Salat · Tasbih">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/tasbih_widget"/>
+        </receiver>
+        <service android:name=".widget.TasbihTile" android:label="Tasbih"
+            android:icon="@android:drawable/ic_input_add"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter>
+        </service>
+        <service android:name=".widget.NextPrayerTile" android:label="Salat"
+            android:icon="@android:drawable/ic_lock_idle_alarm"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter>
+        </service>
         <service android:name=".feature.Recitation" android:foregroundServiceType="mediaPlayback" android:exported="false">
             <intent-filter><action android:name="androidx.media3.session.MediaSessionService"/></intent-filter>
         </service>

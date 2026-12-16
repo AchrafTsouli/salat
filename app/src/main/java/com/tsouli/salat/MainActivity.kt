@@ -27,8 +27,15 @@ import androidx.compose.ui.unit.*
 @AndroidEntryPoint
 class MainActivity:ComponentActivity() {
     private val vm by viewModels<PreferencesModel>()
+    private val pendingRoute = mutableStateOf<String?>(null)
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.getStringExtra("route")?.takeIf { it.isNotEmpty() }?.let { pendingRoute.value = it }
+    }
     override fun onCreate(state:Bundle?) {
         super.onCreate(state)
+        intent?.getStringExtra("route")?.takeIf { it.isNotEmpty() }?.let { pendingRoute.value = it }
         enableEdgeToEdge()
         setContent {
             val prefs by vm.preferences.collectAsStateWithLifecycle()
@@ -42,19 +49,24 @@ class MainActivity:ComponentActivity() {
                     }
                 }
                 val playing by AdhanService.playing.collectAsState()
-                LaunchedEffect(p.asMap().filterKeys{!it.name.startsWith("read")&&!it.name.startsWith("bookmark")&&it.name!="verse"}){kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){Planner.sync(applicationContext,p);com.tsouli.salat.widget.refreshWidget(applicationContext)}}
+                LaunchedEffect(p.asMap().filterKeys{!it.name.startsWith("dhikr-")&&!it.name.startsWith("tasbih_")&&!it.name.startsWith("fav")&&!it.name.startsWith("read")&&!it.name.startsWith("bookmark")&&it.name!="verse"}){kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){Planner.sync(applicationContext,p);com.tsouli.salat.widget.refreshWidget(applicationContext)}}
                 if(playing!=null)Ringing(playing!!)
-                else if(p.value("setup")!="true") Welcome(vm,p) else {Gps(vm,p,true); SalatRoot(vm)}
+                else if(p.value("setup")!="true") Welcome(vm,p) else {Gps(vm,p,true); SalatRoot(vm, pendingRoute)}
             }
         }
     }
 }
 
-@Composable fun SalatRoot(vm:PreferencesModel) {
+@Composable fun SalatRoot(vm:PreferencesModel, pendingRoute:MutableState<String?> = remember{mutableStateOf(null)}) {
     val nav=rememberNavController()
     val preferences by vm.preferences.collectAsStateWithLifecycle()
     val p=preferences?:return
     val go:(String)->Unit={route->nav.navigate(if(route in listOf("quran","adhkar"))route else "screen/$route")}
+    LaunchedEffect(pendingRoute.value) {
+        val r = pendingRoute.value ?: return@LaunchedEffect
+        pendingRoute.value = null
+        go(r)
+    }
     val current by nav.currentBackStackEntryAsState()
     val tabs=listOf("home","prayer","quran","adhkar","more")
     val labels=listOf(tr("Accueil","الرئيسية","Home"),tr("Prières","الصلاة","Prayers"),
@@ -80,10 +92,12 @@ class MainActivity:ComponentActivity() {
                             0->Home(vm,p,go)
                             1->Days(vm,p,go)
                             2->Index(vm,p,go)
+                            3->Adhkar(vm,p,go)
                             4->Page {
                                 Panel {
                                     Item(Icons.Outlined.LocationOn,tr("Lieu et méthode","الموقع والحساب","Location and method"),click={go("place")})
                                     Item(Icons.Outlined.Explore,tr("Qibla","القبلة","Qibla"),click={go("qibla")})
+                                    Item(Icons.Outlined.Fingerprint,tr("Tasbih","التسبيح","Tasbih"),click={go("tasbih")})
                                     Item(Icons.Outlined.Settings,tr("Réglages","الإعدادات","Settings"),click={go("settings")})
                                 }
                                 Appearance(vm)
@@ -97,6 +111,12 @@ class MainActivity:ComponentActivity() {
                 val page=entry.arguments?.getString("page")?:""
                 val label=when {
                     page.startsWith("detail")->name(page.last().digitToInt())
+                    page=="dhikr-1"->tr("Favoris","المفضلة","Favorites")
+                    page=="dhikr27"->tr("Adhkar du matin","أذكار الصباح","Morning adhkar")
+                    page=="dhikr-2"->tr("Adhkar du soir","أذكار المساء","Evening adhkar")
+                    page.startsWith("dhikr")->tr("Adhkar","الأذكار","Adhkar")
+                    page=="tasbih"->tr("Tasbih","التسبيح","Tasbih")
+                    page=="tasbihHistory"->tr("Séquences et historique","التسلسلات والسجل","Sequences & history")
                     page=="audio"->tr("Écoute","الاستماع","Listening")
                     page=="voices"->tr("Récitateurs","القراء","Reciters")
                     page=="downloads"->tr("Téléchargements","التنزيلات","Downloads")
@@ -119,6 +139,9 @@ class MainActivity:ComponentActivity() {
                     Toolbar(label,{nav.popBackStack()})
                     when {
                         page=="week"||page=="month"->Timetable(p,page=="week")
+                        page.startsWith("dhikr")->Adhkar(vm,p,go,page.drop(5).toInt())
+                        page=="tasbih"->TasbihScreen(vm,p,go)
+                        page=="tasbihHistory"->TasbihHistory(vm,p)
                         page=="audio"->PlayerControls(vm,p,go)
                         page=="voices"->Voices(vm,p)
                         page=="downloads"->Downloads(vm,p)
@@ -196,6 +219,7 @@ class MainActivity:ComponentActivity() {
     Action(tr("Réinitialiser","إعادة الضبط","Reset"),danger=true){n=0}
     Spacer(Modifier.height(20.dp))
 }
+
 
 
 

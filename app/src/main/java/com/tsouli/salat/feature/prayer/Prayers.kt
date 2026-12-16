@@ -115,7 +115,7 @@ fun countdown(seconds:Long)="\u2066"+String.format(Locale.ROOT,"%02d:%02d:%02d",
         Text(tr("Accès rapide","اختصارات","Quick access"),style=fonts.titleMedium)
         val am=times.morning(now)
         Row {
-            listOf("quran","adhkar","tasbih","qibla").forEachIndexed { i,route ->
+            listOf("quran",if(am)"dhikr27" else "dhikr-2","tasbih","qibla").forEachIndexed { i,route ->
                 Column(Modifier.weight(1f).clickable{go(route)},horizontalAlignment=Alignment.CenterHorizontally) {
                     Surface(shape=MaterialTheme.shapes.medium,color=if(i%2==0)colors.primaryContainer else colors.secondaryContainer) {
                         Icon(listOf(Icons.Outlined.MenuBook,if(am)Icons.Outlined.WbSunny else Icons.Outlined.DarkMode,Icons.Outlined.Fingerprint,Icons.Outlined.Explore)[i],null,Modifier.padding(12.dp),tint=if(i%2==0)colors.onPrimaryContainer else colors.onSecondaryContainer)
@@ -186,4 +186,5 @@ fun countdown(seconds:Long)="\u2066"+String.format(Locale.ROOT,"%02d:%02d:%02d",
         }
     }
 }
+
 
