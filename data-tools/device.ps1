@@ -29,6 +29,7 @@ function Assert-SalatWindow([bool]$AllowHome=$false) {
 if($Install){
     Assert-SalatWindow $true
     Invoke-SalatDevice install -r app/build/outputs/apk/debug/app-debug.apk
+    Start-Sleep -Seconds 9
 }
 if($Launch){
     Assert-SalatWindow $true
@@ -56,3 +57,4 @@ if($Shot){
     Assert-SalatWindow
     Write-Output "Capture Salat $Shot"
 }
+

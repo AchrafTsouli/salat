@@ -1,0 +1,14 @@
+# Horaires et Qibla
+Les données de référence du ministère sont les [tables d’octobre](https://www.habous.gov.ma/data/horaires-2026-10.js), [novembre](https://www.habous.gov.ma/data/horaires-2026-11.js) et [décembre](https://www.habous.gov.ma/data/horaires-2026-12.js) 2026. Le [script officiel](https://www.habous.gov.ma/assets/js/prieres.js) indique GMT depuis le 20 septembre 2026. Contrôler le fuseau si la réglementation change.
+
+Le script `python data-tools/habous.py` reconstruit les 644 lignes du fichier de référence hors APK. La commande `gradlew :prayer-engine:test` compare les 3 864 valeurs et vérifie la Qibla de Casablanca, la conversion hégirienne, l’Imsak et les limites des adhkar. Les écarts après calibrage vont de −1 à +1 minute sur cet échantillon. Le test porte sur les mêmes données que le réglage et ne valide pas les autres saisons.
+
+| Ville | Fajr | Lever | Dohr | Asr | Maghrib | Icha |
+|---|---:|---:|---:|---:|---:|---:|
+| Rabat | 0 | −3 | +5 | +1 | +4 | 0 |
+| Casablanca, Fès, Tanger, Agadir | 0 | −4 | +5 | +1 | +5 | 0 |
+| Marrakech, Oujda | 0 | −5 | +5 | +1 | +6 | 0 |
+
+La bibliothèque Batoul Apps adhan2 0.0.5 est sous licence MIT. La version 0.0.7 requiert une version de Kotlin plus récente que celle du projet.
+
+Tests sur S25 réussis pour le lancement, [l’accueil](private/horaires-home.png), [le jour](private/horaires-day.png), [le détail de l’Asr](private/horaires-detail.png), la semaine et le mois. Les six heures du 16 décembre à Casablanca concordent. Le partage externe reste non déclenché. Les réglages d’alerte sont mémorisés, leur programmation ne fait pas partie de ce lot.

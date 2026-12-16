@@ -1,6 +1,7 @@
 package com.tsouli.salat
 
 import android.os.Bundle
+import com.tsouli.salat.feature.*
 import androidx.activity.*
 import androidx.activity.compose.setContent
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -47,6 +48,9 @@ class MainActivity:ComponentActivity() {
 
 @Composable fun SalatRoot(vm:PreferencesModel) {
     val nav=rememberNavController()
+    val preferences by vm.preferences.collectAsStateWithLifecycle()
+    val p=preferences?:return
+    val go:(String)->Unit={route->nav.navigate(if(route=="quran"||route=="adhkar")route else "screen/$route"){launchSingleTop=true}}
     val current by nav.currentBackStackEntryAsState()
     val tabs=listOf("home","prayer","quran","adhkar","more")
     val labels=listOf(tr("Accueil","الرئيسية","Home"),tr("Prières","الصلاة","Prayers"),
@@ -67,11 +71,43 @@ class MainActivity:ComponentActivity() {
             tabs.forEachIndexed { i,route ->
                 composable(route) {
                     Column {
-                        Toolbar(labels[i])
-                        Page {
-                            if(i==0) Samples(vm) else if(i==4) Appearance(vm)
-                            else Notice(labels[i],tr("Module en préparation","قيد الإعداد","In development"))
+                        if(i!=0)Toolbar(labels[i])
+                        when(i) {
+                            0->Home(vm,p,go)
+                            1->Days(vm,p,go)
+                            4->Page {
+                                Panel {
+                                    Item(Icons.Outlined.LocationOn,tr("Lieu et méthode","الموقع والحساب","Location and method"),click={go("place")})
+                                    Item(Icons.Outlined.Explore,tr("Qibla","القبلة","Qibla"),click={go("qibla")})
+                                    Item(Icons.Outlined.Settings,tr("Réglages","الإعدادات","Settings"),click={go("settings")})
+                                }
+                                Appearance(vm)
+                            }
+                            else->Notice(labels[i],tr("Module en préparation","قيد الإعداد","In development"))
                         }
+                    }
+                }
+            }
+            composable("screen/{page}") { entry->
+                val page=entry.arguments?.getString("page")?:""
+                val label=when {
+                    page.startsWith("detail")->name(page.last().digitToInt())
+                    page=="place"->tr("Lieu et méthode","الموقع والحساب","Location and method")
+                    page=="week"||page=="month"->tr("Horaires","المواقيت","Times")
+                    else->tr("Plus","المزيد","More")
+                }
+                Column {
+                    Toolbar(label,{nav.popBackStack()})
+                    when {
+                        page=="week"||page=="month"->Timetable(p,page=="week")
+                        page=="place"->PlaceOptions(vm,p)
+                        page.startsWith("detail")->Detail(vm,p,page.last().digitToInt(),go)
+                        page=="samples"->Page { Samples(vm) }
+                        page=="settings"->Page {
+                            Appearance(vm)
+                            Action("Salat"){go("samples")}
+                        }
+                        else->Notice(tr("Module en préparation","قيد الإعداد","In development"))
                     }
                 }
             }
@@ -126,3 +162,5 @@ class MainActivity:ComponentActivity() {
     Action(tr("Réinitialiser","إعادة الضبط","Reset"),danger=true){n=0}
     Spacer(Modifier.height(20.dp))
 }
+
+
