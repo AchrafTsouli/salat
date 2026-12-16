@@ -305,11 +305,11 @@ private suspend fun restoreBackupJson(raw: String, store: androidx.datastore.cor
         Text(tr("Sources religieuses et licences","المصادر الشرعية والتراخيص","Religious sources & licenses"), style = fonts.titleMedium)
         Panel {
             Item(Icons.Outlined.MenuBook, "Tanzil.net (Uthmani 1.1)", tr("Texte coranique · CC BY 3.0 (sans modification)","النص القرآني · CC BY 3.0","Quran text · CC BY 3.0"), click = { openUrl("https://tanzil.net/") })
-            Item(Icons.Outlined.TextFields, "KFGQPC Uthmanic Script Hafs 3.0", tr("Complexe du Roi Fahd · usage non commercial, sans modification","مجمع الملك فهد · غير تجاري دون تعديل","King Fahd Complex · non-commercial, no modification"), click = { openUrl("https://qurancomplex.gov.sa/fonts/hafs") })
+            Item(Icons.Outlined.TextFields, "KFGQPC Warsh 3.0 & Hafs 3.0", tr("Complexe du Roi Fahd · Mushaf 604 pages (15 lignes/page), usage non commercial","مجمع الملك فهد · مصحف ورش وحفص 604 صفحة","King Fahd Complex · 604-page Warsh & Hafs Mushaf, non-commercial"), click = { openUrl("https://qurancomplex.gov.sa/fonts/warsh") })
             Item(Icons.Outlined.AutoStories, "Al-Tafsir al-Muyassar", tr("Complexe du Roi Fahd (via QuranEnc)","مجمع الملك فهد (عبر QuranEnc)","King Fahd Complex (via QuranEnc)"), click = { openUrl("https://quranenc.com/en/browse/arabic_moyassar") })
             Item(Icons.Outlined.NightsStay, "Hisn al-Muslim (حصن المسلم)", tr("Saʿid al-Qahtani · binwahaf.com (usage personnel)","سعيد القحطاني · binwahaf.com","Sa'id al-Qahtani · binwahaf.com"), click = { openUrl("https://binwahaf.com/") })
             Item(Icons.Outlined.AutoAwesome, tr("99 noms d’Allah","أسماء الله الحسنى","99 Names of Allah"), tr("Jamiʿ at-Tirmidhi · hadith 3507 (Sunnah.com)","جامع الترمذي · حديث 3507","Jami' at-Tirmidhi · hadith 3507"), click = { openUrl("https://sunnah.com/tirmidhi:3507") })
-            Item(Icons.Outlined.Headphones, "EveryAyah.com", tr("Audio Coran (5 récitateurs Hafs · redistribution non confirmée, usage personnel)","تلاوات القرآن · استخدام شخصي","Quran audio (5 Hafs reciters · personal use)"), click = { openUrl("https://everyayah.com/") })
+            Item(Icons.Outlined.Headphones, "EveryAyah.com", tr("Audio Coran (3 récitateurs Warsh + 5 Hafs · usage personnel)","تلاوات القرآن (3 قراء ورش + 5 حفص) · استخدام شخصي","Quran audio (3 Warsh + 5 Hafs reciters · personal use)"), click = { openUrl("https://everyayah.com/") })
         }
 
         Text(tr("Données techniques et bibliothèques","المصادر التقنية والمكتبات","Technical sources & libraries"), style = fonts.titleMedium)
@@ -322,7 +322,7 @@ private suspend fun restoreBackupJson(raw: String, store: androidx.datastore.cor
         Panel {
             Text(tr("Textes de licences inclus","نصوص التراخيص المضمنة","Included license notices"), style = fonts.titleSmall)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("tanzil.txt" to "Tanzil", "hafs.txt" to "Hafs", "manrope.txt" to "Manrope", "noto-sans-arabic.txt" to "Noto Arabic").forEach { (file, lbl) ->
+                listOf("warsh.txt" to "Warsh", "hafs.txt" to "Hafs", "tanzil.txt" to "Tanzil", "manrope.txt" to "Manrope", "noto-sans-arabic.txt" to "Noto Arabic").forEach { (file, lbl) ->
                     FilterChip(expandedLicense == file, { expandedLicense = if (expandedLicense == file) null else file }, { Text(lbl) })
                 }
             }

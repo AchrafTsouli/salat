@@ -112,8 +112,7 @@ import androidx.compose.ui.unit.*
                     PairLine(tr("Échéance","تاريخ الختم","Target date"), end.pretty())
                     Toggle(vm, p, "khatmReminder", tr("Rappel quotidien (20:30)","تذكير يومي (20:30)","Daily reminder (20:30)"))
                     Action(tr("Lire maintenant (page $nextFrom)","اقرأ الآن (صفحة $nextFrom)","Read now (page $nextFrom)")) {
-                        val firstVerse = vm.book.all.firstOrNull { it.page == nextFrom }?.id ?: 1
-                        go("read$firstVerse")
+                        go("page$nextFrom")
                     }
                     Action(tr("Valider la lecture du jour (+$pagesPerDay p.)","تسجيل ورد اليوم (+$pagesPerDay ص)","Mark today’s portion (+$pagesPerDay p.)"), soft = true) {
                         scope.launch {

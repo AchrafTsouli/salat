@@ -40,6 +40,15 @@ class AssetsIntegrityTest {
     }
 
     @Test
+    fun warshAndMushafAssetsExistAndIntact() {
+        assertTrue(File("src/main/assets/warsh.sqlite").exists(), "warsh.sqlite must exist")
+        assertTrue(File("src/main/assets/hafs_pages.sqlite").exists(), "hafs_pages.sqlite must exist")
+        assertTrue(File("src/main/res/font/warsh.ttf").exists(), "KFGQPC Warsh V30 font must exist")
+        val warshLic = File("src/main/assets/licenses/warsh.txt")
+        assertTrue(warshLic.exists() && warshLic.readText().contains("King Fahd"), "Warsh license must exist")
+    }
+
+    @Test
     fun allAccentPalettesMeetWcagAAContrast() {
         for (p in AccentPalettes) {
             assertTrue(contrast(p.dayPrimary, Color.White) >= 4.5, "Day primary/onPrimary ${p.id}")

@@ -16,16 +16,19 @@ import java.net.URL
 import javax.inject.Inject
 import dagger.hilt.android.AndroidEntryPoint
 
-data class Voice(val name:String,val ar:String,val folder:String)
+data class Voice(val name:String,val ar:String,val folder:String,val riwaya:String="hafs")
 val voices=listOf(
-    Voice("Al-Husary","محمود الحصري","Husary_128kbps"),
-    Voice("Al-Minshawi","محمد صديق المنشاوي","Minshawy_Murattal_128kbps"),
-    Voice("Abdul Basit","عبد الباسط عبد الصمد","Abdul_Basit_Murattal_64kbps"),
-    Voice("Mishary Alafasy","مشاري العفاسي","Alafasy_128kbps"),
-    Voice("Saad Al-Ghamdi","سعد الغامدي","Ghamadi_40kbps")
+    Voice("Yassin Al-Jazaery","ياسين الجزائري","warsh/warsh_yassin_al_jazaery_64kbps","warsh"),
+    Voice("Ibrahim Al-Dosary","إبراهيم الدوسري","warsh/warsh_ibrahim_aldosary_128kbps","warsh"),
+    Voice("Abdul Basit (Warsh)","عبد الباسط عبد الصمد (ورش)","warsh/warsh_Abdul_Basit_128kbps","warsh"),
+    Voice("Al-Husary","محمود الحصري","Husary_128kbps","hafs"),
+    Voice("Al-Minshawi","محمد صديق المنشاوي","Minshawy_Murattal_128kbps","hafs"),
+    Voice("Abdul Basit (Hafs)","عبد الباسط عبد الصمد (حفص)","Abdul_Basit_Murattal_64kbps","hafs"),
+    Voice("Mishary Alafasy","مشاري العفاسي","Alafasy_128kbps","hafs"),
+    Voice("Saad Al-Ghamdi","سعد الغامدي","Ghamadi_40kbps","hafs")
 )
 private fun Verse.fileName()=String.format(Locale.ROOT,"%03d%03d.mp3",s,n)
-fun Context.dir(voice:Int,s:Int)=File(filesDir,"recitation/$voice/$s")
+fun Context.dir(voice:Int,s:Int)=File(filesDir,"recitation/${voices[voice].folder.replace('/','_')}/$s")
 fun Verse.url(voice:Int)="https://everyayah.com/data/${voices[voice].folder}/${fileName()}"
 fun Verse.local(ctx:Context,voice:Int)=File(ctx.dir(voice,s),fileName())
 
@@ -61,13 +64,13 @@ class CacheSurah(val ctx:Context,params:WorkerParameters):CoroutineWorker(ctx,pa
         }catch(e:Exception){if(e is CancellationException)throw e;Result.failure()}
     }
 }
-data class Playback(val id:Int=0,val playing:Boolean=false,val loading:Boolean=false,val error:Boolean=false,val speed:Float=1f,val voice:Int=0)
+data class Playback(val id:Int=0,val surah:Int=0,val ayah:Int=0,val playing:Boolean=false,val loading:Boolean=false,val error:Boolean=false,val speed:Float=1f,val voice:Int=0)
 object Audio {
     val state=MutableStateFlow(Playback())
-    fun command(ctx:Context,action:String,id:Int=0,voice:Int=0,end:Int=0,times:Int=1,pause:Int=0) {
+    fun command(ctx:Context,action:String,id:Int=0,voice:Int=0,end:Int=0,times:Int=1,pause:Int=0,riwaya:String="warsh") {
         ctx.startService(Intent(ctx,Recitation::class.java).setAction(action)
             .putExtra("id",id).putExtra("voice",voice).putExtra("end",end)
-            .putExtra("times",times).putExtra("pause",pause))
+            .putExtra("times",times).putExtra("pause",pause).putExtra("riwaya",riwaya))
     }
 }
 @AndroidEntryPoint class Recitation:MediaSessionService() {
@@ -80,6 +83,7 @@ object Audio {
     private var voice=0
     private var seconds=0
     private var noticeId=0
+    private var activeRiwaya="warsh"
     override fun onCreate(){
         super.onCreate()
         player=ExoPlayer.Builder(this).build()
@@ -90,12 +94,14 @@ object Audio {
         player.addListener(object:Player.Listener{
             override fun onEvents(p:Player,events:Player.Events){
                 val id=p.currentMediaItem?.mediaId?.toIntOrNull()?:return
-                Audio.state.value=Playback(id,p.isPlaying,p.playbackState==Player.STATE_BUFFERING,p.playerError!=null,p.playbackParameters.speed,voice)
-                if(id!=noticeId&&book.all[id-1].sajda){
+                val list=book.versesAll(activeRiwaya)
+                val v=list.getOrNull(id-1) ?: return
+                Audio.state.value=Playback(id,v.s,v.n,p.isPlaying,p.playbackState==Player.STATE_BUFFERING,p.playerError!=null,p.playbackParameters.speed,voice)
+                if(id!=noticeId&&v.sajda){
                     noticeId=id
                     scope.launch{
                         val prefs=preferences.data.first()
-                        notice(945,prefs.localized("Sajda","سجدة","Sajda"),book.all[id-1].ref)
+                        notice(945,prefs.localized("Sajda","سجدة","Sajda"),v.ref)
                     }
                 }
             }
@@ -113,7 +119,10 @@ object Audio {
         gap?.cancel()
         when(intent.action){
             "play"->{
-                val id=intent.getIntExtra("id",1).coerceIn(1,6236)
+                activeRiwaya=intent.getStringExtra("riwaya")?:"warsh"
+                val allList=book.versesAll(activeRiwaya)
+                val surahList=book.surahs(activeRiwaya)
+                val id=intent.getIntExtra("id",1).coerceIn(1,allList.size)
                 voice=intent.getIntExtra("voice",0).coerceIn(voices.indices)
                 val last=intent.getIntExtra("end",0)
                 val times=intent.getIntExtra("times",1).coerceIn(1,20)
@@ -121,13 +130,13 @@ object Audio {
                 loading?.cancel()
                 loading=scope.launch{
                     val items=withContext(Dispatchers.IO){
-                        val group=book.index[book.all[id-1].s-1]
-                        val upto=if(last<id)group.start+group.count-1 else last.coerceAtMost(6236)
-                        val section=book.all.subList(id-1,upto).map{v->
+                        val group=surahList[allList[id-1].s-1]
+                        val upto=if(last<id)group.start+group.count-1 else last.coerceAtMost(allList.size)
+                        val section=allList.subList(id-1,upto).map{v->
                             val file=v.local(this@Recitation,voice)
                             MediaItem.Builder().setMediaId(v.id.toString())
                                 .setUri(if(file.exists())android.net.Uri.fromFile(file).toString() else v.url(voice))
-                                .setMediaMetadata(MediaMetadata.Builder().setArtist(voices[voice].name).setTitle(book.index[v.s-1].name+" · "+v.ref).build()).build()
+                                .setMediaMetadata(MediaMetadata.Builder().setArtist(voices[voice].name).setTitle(surahList[v.s-1].name+" · "+v.ref).build()).build()
                         }
                         List(times){section}.flatten()
                     }

@@ -182,8 +182,9 @@ class MainActivity:ComponentActivity() {
                     page=="week"||page=="month"->tr("Horaires","المواقيت","Times")
                     else->tr("Plus","المزيد","More")
                 }
+                val isFullReader = page.startsWith("read") || page.startsWith("page")
                 Column {
-                    Toolbar(label,{nav.popBackStack()})
+                    if(!isFullReader) Toolbar(label,{nav.popBackStack()})
                     when {
                         page=="week"||page=="month"->Timetable(p,page=="week")
                         page.startsWith("dhikr")->Adhkar(vm,p,go,page.drop(5).toInt())
@@ -213,9 +214,10 @@ class MainActivity:ComponentActivity() {
                         page=="downloads"->Downloads(vm,p)
                         page.startsWith("repeat")->Repeat(vm,p,page.drop(6).toInt(),go)
                         page=="readerSettings"->ReaderSettings(vm,p)
-                        page.startsWith("read")->Reading(vm,p,page.drop(4).toInt(),go)
+                        page.startsWith("page")->Reading(vm,p,1,go,initialPageOverride=page.drop(4).toIntOrNull()?:1,onBack={nav.popBackStack()})
+                        page.startsWith("read")->Reading(vm,p,page.drop(4).toIntOrNull()?:1,go,onBack={nav.popBackStack()})
                         page=="marks"||page=="search"->SearchBook(vm,p,page=="marks",go)
-                        page=="goto"->Jump(vm,go)
+                        page=="goto"->Jump(vm,p,go)
                         page=="silence"->SilentMode(vm,p)
                         page.startsWith("sound")->Sound(vm,p,page.last().digitToInt())
                         page=="status"->Permissions(go)

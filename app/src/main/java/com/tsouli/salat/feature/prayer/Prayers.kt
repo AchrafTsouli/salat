@@ -124,12 +124,20 @@ fun countdown(seconds:Long)="\u2066"+String.format(Locale.ROOT,"%02d:%02d:%02d",
                 }
             }
         }
-        val daily by produceState<Verse?>(null,day){value=withContext(Dispatchers.IO){vm.book.all[Math.floorMod(day.toEpochDay(),6236L).toInt()]}}
-        daily?.let{v->Panel(Modifier.clickable{go("read${v.id}")}){
-            PairLine(tr("Verset du jour","آية اليوم","Daily verse"),v.ref)
-            Hafs(v.text,24)
-            Source()
-        }}
+        val riwaya = p.riwaya()
+        val daily by produceState<Verse?>(null, day, riwaya) {
+            value = withContext(Dispatchers.IO) {
+                val list = vm.book.versesAll(riwaya)
+                list[Math.floorMod(day.toEpochDay(), list.size.toLong()).toInt()]
+            }
+        }
+        daily?.let { v ->
+            Panel(Modifier.clickable { go("page${v.page}") }) {
+                PairLine(tr("Verset du jour","آية اليوم","Daily verse"), "${v.ref} · p. ${v.page}")
+                QuranText(v.text, 24, riwaya = riwaya)
+                Source(riwaya)
+            }
+        }
         if(day.dayOfWeek==DayOfWeek.FRIDAY) Pill(tr("Vendredi · Al-Kahf","الجمعة · الكهف","Friday · Al-Kahf"),true)
         islamicEventsOn(day, shift).forEach { ev ->
             Panel(Modifier.clickable{go("dayDetail-$day")}) {

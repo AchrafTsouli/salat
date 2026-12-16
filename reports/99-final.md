@@ -8,10 +8,10 @@ L'application **Salat** (`com.tsouli.salat`) est complète (étapes 0 à 8), com
 
 | Variante | Fichier | Taille |
 |---|---|---:|
-| **Release (R8 minifié, signé)** | `app/build/outputs/apk/release/app-release.apk` | **5,55 Mo** (5 815 806 octets) |
+| **Release (R8 minifié, signé)** | `app/build/outputs/apk/release/app-release.apk` | **7,54 Mo** (7 905 288 octets) |
 | Debug | `app/build/outputs/apk/debug/app-debug.apk` | 25,60 Mo (26 843 237 octets) |
 
-L'APK Release R8 respecte largement l'objectif (< 15 Mo) tout en incluant hors ligne l'intégralité du Coran (Tanzil + FTS), la police officielle KFGQPC Hafs 3.0, Manrope, Noto Sans Arabic, *Hisn al-Muslim* (202 entrées), les 99 noms d'Allah (Tirmidhi 3507) et l'intégralité d'*Al-Tafsir al-Muyassar* (6 236 versets).
+L'APK Release R8 respecte largement l'objectif (< 15 Mo) tout en incluant hors ligne les **deux Mushafs complets 604 pages à 15 lignes/page** — **Riwayat Warsh ʿan Nafiʿ** par défaut (KFGQPC Warsh V30 : 6 214 versets, police officielle `KFGQPC Warsh V30.ttf`, recherche FTS) et **Hafs ʿan ʿAsim** (Tanzil + KFGQPC Hafs V30 : 6 236 versets, police officielle `KFGQPC Hafs V30.ttf`) — ainsi que Manrope, Noto Sans Arabic, *Hisn al-Muslim* (202 entrées), les 99 noms d'Allah (Tirmidhi 3507) et l'intégralité d'*Al-Tafsir al-Muyassar* (6 236 versets).
 
 ---
 
@@ -49,12 +49,12 @@ L'APK Release R8 respecte largement l'objectif (< 15 Mo) tout en incluant hors l
 ### 3. Coran
 | # | Écran | État | Captures FR / AR & remarques |
 |---|---|---|---|
-| 3.1 | Index | **Fait** | [FR](private/index.png) (Sourates, Juz, Hizb, Quarts, Pages, reprise depuis Room, raccourcis Khatm & Hifz) |
-| 3.2 | Lecture mode Mushaf | **Partiel** | Vue 604 pages avec cadre doré, ornements de sourate, numéros `﴿n﴾`, sajda et police officielle KFGQPC Hafs 3.0. Les 604 polices ligatures QPC V1/V2 (~60 Mo) n'ont pas été intégrées (droits KFGQPC nécessitant autorisation et encodage distinct de Tanzil) |
+| 3.1 | Index | **Fait** | [Warsh FR](private/warsh-index.png) · [Hafs FR](private/index.png) (sélecteur Warsh/Hafs, Sourates, Juz, Hizb, Quarts, Pages, reprise depuis Room, raccourcis Khatm & Hifz) |
+| 3.2 | Lecture mode Mushaf | **Fait** | [Page 1](private/warsh-p1.png) · [Page 2](private/warsh-p2.png) · [Page 3 · 15 lignes](private/warsh-p3.png) · [Page 604](private/warsh-p604.png) — **mode par défaut en Riwayat Warsh ʿan Nafiʿ** (switchable en Hafs), 604 pages exactes à 15 lignes/page issues directement des archives SHA-256 vérifiées KFGQPC Warsh V30 & Hafs V30, encadrement doré, balayage RTL droite-gauche, toucher une ligne ouvre le menu verset |
 | 3.3 | Lecture mode texte | **Fait** | [FR](private/reader.png) (verset par verset, surlignage pendant l'écoute, thèmes clair/sépia/nuit, écran allumé) |
 | 3.4 | Menu d'un verset | **Fait** | [FR](private/07-reader-menu.png) · [Tafsir Muyassar](private/07-tafsir.png) (marque-pages 3 couleurs en Room, copier, partager image, écouter, répéter, mémoriser Hifz, Tafsir Muyassar) |
 | 3.5 | Lecteur audio | **Fait** | [FR](private/play2.png) · [Lecteur](private/player.png) (Media3/ExoPlayer + MediaSession, vitesse, suivant/précédent, mini-lecteur) |
-| 3.6 | Choix du récitateur | **Partiel** | [FR](private/reciters.png) — 5 récitateurs Hafs (Al-Husary, Al-Minshawi, Abdul Basit, Alafasy, Al-Ghamdi), écoute d'extrait et téléchargement par sourate. Pas de récitateur Warsh fiable vérifié sur EveryAyah ni de portraits |
+| 3.6 | Choix du récitateur | **Fait** | [Warsh & Hafs](private/warsh-voices.png) · [Hafs](private/reciters.png) — 3 récitateurs Warsh (Yassin Al-Jazaery, Ibrahim Al-Dosary, Abdul Basit Warsh) + 5 récitateurs Hafs, filtre Tous / Warsh / Hafs, écoute d'extrait et téléchargement par sourate |
 | 3.7 | Téléchargements audio | **Fait** | [FR](private/downloads-fixed.png) (sourates téléchargées, espace utilisé, suppression) |
 | 3.8 | Recherche | **Fait** | [FR](private/search.png) (FTS arabe avec et sans voyelles, surlignage) |
 | 3.9 | Aller à | **Fait** | [FR](private/goto.png) (Sourate+verset, Page, Juz) |
@@ -152,7 +152,8 @@ L'APK Release R8 respecte largement l'objectif (< 15 Mo) tout en incluant hors l
 
 | Donnée / Composant | Source | Licence / Note d'usage |
 |---|---|---|
-| Texte du Coran (Uthmani 1.1) | [Tanzil.net](https://tanzil.net/) | **CC BY 3.0** (texte intact, attribution + lien inclus) |
+| Mushaf & police Warsh 3.0 | [KFGQPC Warsh V30](https://qurancomplex.gov.sa/fonts/warsh) (SHA-256 vérifié) | Complexe du Roi Fahd — 604 pages (15 lignes/page), 6 214 versets, usage non commercial, sans modification (licence incluse `warsh.txt`) |
+| Texte du Coran (Hafs Uthmani 1.1) | [Tanzil.net](https://tanzil.net/) | **CC BY 3.0** (texte intact, attribution + lien inclus) |
 | Police du Coran | [KFGQPC Uthmanic Script Hafs 3.0](https://qurancomplex.gov.sa/fonts/hafs) | Complexe du Roi Fahd — usage non commercial, sans modification (licence incluse) |
 | Tafsir en arabe | *Al-Tafsir al-Muyassar* (Complexe du Roi Fahd via [QuranEnc](https://quranenc.com/en/browse/arabic_moyassar)) | Usage personnel / éducatif (attribution incluse) |
 | Adhkar et douas | *Hisn al-Muslim* — Saʿid al-Qahtani ([binwahaf.com](https://binwahaf.com/)) | Droits de redistribution non précisés — acceptable pour usage personnel uniquement |
