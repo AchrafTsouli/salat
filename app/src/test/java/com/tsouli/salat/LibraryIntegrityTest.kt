@@ -59,4 +59,14 @@ class LibraryIntegrityTest {
             assertTrue(checked > 60, "checked $checked evidences")
         }}
     }
+
+    @Test
+    fun classicalBooksArePresent() {
+        DriverManager.getConnection("jdbc:sqlite:" + File(assets, "texts.sqlite").path).use { c ->
+            val books = c.createStatement().executeQuery("SELECT key FROM book").let { r -> buildList { while(r.next()) add(r.getString(1)) } }
+            assertEquals(listOf("fusul","hisham","qisas"), books)
+            val r = c.createStatement().executeQuery("SELECT book, count(*), sum(length(body)) FROM chapter GROUP BY book")
+            while(r.next()) assertTrue(r.getInt(2) > 40 && r.getLong(3) > 150_000, "book ${r.getInt(1)}: ${r.getInt(2)} chapters")
+        }
+    }
 }
