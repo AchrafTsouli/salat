@@ -94,15 +94,12 @@ import androidx.compose.ui.unit.*
                 tr("Ajustement hégirien","تعديل التاريخ الهجري","Hijri adjustment"),
                 if(shift > 0) "+${amount(shift,"j","ي","d")}" else amount(shift,"j","ي","d")
             )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                listOf(-2, -1, 0, 1, 2).forEach { s ->
-                    FilterChip(
-                        selected = shift == s,
-                        onClick = { vm.save("shift", s) },
-                        label = { Text(if(s > 0) "+$s" else "$s") }
-                    )
-                }
-            }
+            val shifts = listOf(-2, -1, 0, 1, 2)
+            SegmentedBar(
+                labels = shifts.map { s -> if (s > 0) "+$s" else "$s" },
+                selectedIndex = shifts.indexOf(shift).coerceAtLeast(0),
+                onSelect = { vm.save("shift", shifts[it]) }
+            )
         }
 
         // Calendar grid
@@ -131,17 +128,17 @@ import androidx.compose.ui.unit.*
                             val loggedFast = d.toString() in fastedDates
                             val bg = when {
                                 isToday -> colors.primary
-                                hasIslEvent -> colors.secondaryContainer
+                                hasIslEvent -> extras.warmBg
                                 else -> Color.Transparent
                             }
                             val fg = when {
                                 isToday -> colors.onPrimary
-                                hasIslEvent -> colors.onSecondaryContainer
+                                hasIslEvent -> extras.warmFg
                                 else -> colors.onSurface
                             }
                             val subFg = when {
                                 isToday -> colors.onPrimary.copy(alpha = 0.85f)
-                                hasIslEvent -> colors.onSecondaryContainer.copy(alpha = 0.85f)
+                                hasIslEvent -> extras.warmFg.copy(alpha = 0.85f)
                                 else -> colors.onSurfaceVariant
                             }
                             Column(
@@ -153,8 +150,8 @@ import androidx.compose.ui.unit.*
                                     .padding(vertical = 5.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Text(d.dayOfMonth.toString(), style = fonts.titleSmall, color = fg)
-                                Text(l.day.toString(), style = fonts.labelSmall, color = subFg)
+                                Text(d.dayOfMonth.toString(), style = fonts.titleSmall.tnum(), color = fg)
+                                Text(l.day.toString(), style = fonts.labelSmall.tnum(), color = subFg)
                                 val marker = when {
                                     loggedFast -> "✓"
                                     hasIslEvent -> "◆"
@@ -165,7 +162,7 @@ import androidx.compose.ui.unit.*
                                 Text(
                                     marker,
                                     style = fonts.labelSmall,
-                                    color = if (isToday) colors.onPrimary else if (hasIslEvent) colors.onSecondaryContainer else colors.primary
+                                    color = if (isToday) colors.onPrimary else if (hasIslEvent) extras.warmFg else colors.primary
                                 )
                             }
                         }
@@ -308,15 +305,15 @@ import androidx.compose.ui.unit.*
             }
         }
 
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(
+        SegmentedBar(
+            labels = listOf(
                 tr("Islamiques","إسلامية","Islamic"),
                 tr("Maroc","المغرب","Morocco"),
                 tr("Jeûnes","الصيام","Fasts")
-            ).forEachIndexed { i, lbl ->
-                FilterChip(tab == i, { tab = i }, { Text(lbl) })
-            }
-        }
+            ),
+            selectedIndex = tab,
+            onSelect = { tab = it }
+        )
 
         Panel {
             when (tab) {
@@ -357,40 +354,92 @@ import androidx.compose.ui.unit.*
 }
 
 // 7.4 Date Converter (Gregorian <-> Hijri)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable fun ConverterScreen(p:Preferences, go:(String)->Unit) {
     val shift = (p.value("shift","0").toIntOrNull() ?: 0).coerceIn(-2, 2)
     val today = LocalDate.now()
     var gDate by remember { mutableStateOf(today) }
     val lDate = remember(gDate, shift){ gDate.lunar(shift) }
+    var showDatePicker by remember { mutableStateOf(false) }
 
     var hYearText by remember(lDate){ mutableStateOf(lDate.year.toString()) }
     var hMonth by remember(lDate){ mutableIntStateOf(lDate.month) }
     var hDay by remember(lDate){ mutableIntStateOf(lDate.day) }
     var errorMsg by remember { mutableStateOf(false) }
 
+    if (showDatePicker) {
+        val initialMillis = remember(gDate) { gDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli() }
+        val pickerState = rememberDatePickerState(initialSelectedDateMillis = initialMillis)
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton({
+                    pickerState.selectedDateMillis?.let { ms ->
+                        gDate = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate()
+                        errorMsg = false
+                    }
+                    showDatePicker = false
+                }) { Text(tr("Valider","تأكيد","OK")) }
+            },
+            dismissButton = {
+                TextButton({ showDatePicker = false }) { Text(tr("Annuler","إلغاء","Cancel")) }
+            }
+        ) {
+            DatePicker(state = pickerState)
+        }
+    }
+
+    @Composable fun CompactStepper(label: String, value: String, onMinus: () -> Unit, onPlus: () -> Unit, modifier: Modifier = Modifier) {
+        Surface(
+            modifier = modifier,
+            shape = RoundedCornerShape(14.dp),
+            color = extras.track,
+            border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.65f))
+        ) {
+            Column(Modifier.padding(vertical = 6.dp, horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(label, style = fonts.labelSmall, color = colors.onSurfaceVariant, maxLines = 1)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                    IconButton(onClick = onMinus, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Outlined.Remove, null, Modifier.size(16.dp))
+                    }
+                    Text(value, style = fonts.titleSmall.tnum(), maxLines = 1)
+                    IconButton(onClick = onPlus, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Outlined.Add, null, Modifier.size(16.dp))
+                    }
+                }
+            }
+        }
+    }
+
     Page {
         // Gregorian -> Hijri
         Panel {
-            Text(tr("Date grégorienne","التاريخ الميلادي","Gregorian date"), style = fonts.titleMedium)
-            Text(gDate.pretty(), style = fonts.headlineMedium, color = colors.primary)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                TextButton({ gDate = gDate.minusYears(1) }) { Text("−1 ${tr("an","سنة","yr")}") }
-                TextButton({ gDate = gDate.minusMonths(1) }) { Text("−1 ${tr("m","ش","mo")}") }
-                TextButton({ gDate = gDate.minusDays(1) }) { Text("−1 ${tr("j","ي","d")}") }
-                TextButton({ gDate = gDate.plusDays(1) }) { Text("+1 ${tr("j","ي","d")}") }
-                TextButton({ gDate = gDate.plusMonths(1) }) { Text("+1 ${tr("m","ش","mo")}") }
-                TextButton({ gDate = gDate.plusYears(1) }) { Text("+1 ${tr("an","سنة","yr")}") }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(tr("Date grégorienne","التاريخ الميلادي","Gregorian date"), style = fonts.titleMedium)
+                TextButton({ showDatePicker = true }) {
+                    Icon(Icons.Outlined.CalendarMonth, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(tr("Choisir","اختيار","Pick"))
+                }
+            }
+            Text(gDate.pretty(), style = fonts.headlineMedium.tnum(), color = colors.primary)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CompactStepper(tr("Jour","اليوم","Day"), "${gDate.dayOfMonth}", { gDate = gDate.minusDays(1) }, { gDate = gDate.plusDays(1) }, Modifier.weight(1f))
+                CompactStepper(tr("Mois","الشهر","Month"), "${gDate.monthValue}", { gDate = gDate.minusMonths(1) }, { gDate = gDate.plusMonths(1) }, Modifier.weight(1f))
+                CompactStepper(tr("Année","السنة","Year"), "${gDate.year}", { gDate = gDate.minusYears(1) }, { gDate = gDate.plusYears(1) }, Modifier.weight(1f))
             }
         }
 
         Box(Modifier.fillMaxWidth(), Alignment.Center) {
-            Icon(Icons.Outlined.SwapVert, null, Modifier.size(30.dp), tint = colors.primary)
+            Surface(shape = CircleShape, color = colors.primaryContainer) {
+                Icon(Icons.Outlined.SwapVert, null, Modifier.padding(8.dp).size(24.dp), tint = colors.onPrimaryContainer)
+            }
         }
 
         // Hijri -> Gregorian
         Panel {
             Text(tr("Date hégirienne","التاريخ الهجري","Hijri date"), style = fonts.titleMedium)
-            Text(gDate.hijri(shift), style = fonts.headlineMedium, color = colors.primary)
+            Text(gDate.hijri(shift), style = fonts.headlineMedium.tnum(), color = colors.primary)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     hYearText,
@@ -399,22 +448,8 @@ import androidx.compose.ui.unit.*
                     label = { Text(tr("Année","السنة","Year")) },
                     singleLine = true
                 )
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(tr("Mois","الشهر","Month"), style = fonts.labelSmall)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton({ hMonth = if (hMonth > 1) hMonth - 1 else 12 }) { Icon(Icons.Outlined.Remove, null) }
-                        Text("$hMonth")
-                        IconButton({ hMonth = if (hMonth < 12) hMonth + 1 else 1 }) { Icon(Icons.Outlined.Add, null) }
-                    }
-                }
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(tr("Jour","اليوم","Day"), style = fonts.labelSmall)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton({ hDay = if (hDay > 1) hDay - 1 else 30 }) { Icon(Icons.Outlined.Remove, null) }
-                        Text("$hDay")
-                        IconButton({ hDay = if (hDay < 30) hDay + 1 else 1 }) { Icon(Icons.Outlined.Add, null) }
-                    }
-                }
+                CompactStepper(tr("Mois","الشهر","Month"), "$hMonth", { hMonth = if (hMonth > 1) hMonth - 1 else 12 }, { hMonth = if (hMonth < 12) hMonth + 1 else 1 }, Modifier.weight(1f))
+                CompactStepper(tr("Jour","اليوم","Day"), "$hDay", { hDay = if (hDay > 1) hDay - 1 else 30 }, { hDay = if (hDay < 30) hDay + 1 else 1 }, Modifier.weight(1f))
             }
             if (errorMsg) Text(tr("Date hégirienne invalide","تاريخ هجري غير صالح","Invalid Hijri date"), color = colors.error, style = fonts.bodySmall)
             Action(tr("Convertir vers grégorien","تحويل إلى ميلادي","Convert to Gregorian"), soft = true) {

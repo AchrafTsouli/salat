@@ -90,8 +90,8 @@ import androidx.compose.ui.unit.*
 
             Hero(heroSky) {
                 Text(heroLabel, style = fonts.labelMedium)
-                Text(countdownTarget.hm(), style = fonts.headlineLarge.copy(fontSize = 40.sp))
-                Text(countdown(leftSec), style = fonts.titleMedium)
+                Text(countdownTarget.hm(), style = fonts.headlineLarge.copy(fontSize = 40.sp).tnum())
+                Text(countdown(leftSec), style = fonts.titleMedium.tnum())
             }
         }
 
@@ -99,13 +99,13 @@ import androidx.compose.ui.unit.*
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Panel(Modifier.weight(1f)) {
                 Text(tr("Fin du Suhour · Imsak","الإمساك","End of Suhoor · Imsak"), style = fonts.bodySmall, color = colors.onSurfaceVariant)
-                Text(imsak.hm(), style = fonts.headlineMedium, color = colors.primary)
-                Text("${name(0)} · ${times[0].hm()}", style = fonts.labelSmall, color = colors.onSurfaceVariant)
+                Text(imsak.hm(), style = fonts.headlineMedium.tnum(), color = colors.primary)
+                Text("${name(0)} · ${times[0].hm()}", style = fonts.labelSmall.tnum(), color = colors.onSurfaceVariant)
             }
             Panel(Modifier.weight(1f)) {
                 Text(tr("Iftar · Maghrib","الإفطار · المغرب","Iftar · Maghrib"), style = fonts.bodySmall, color = colors.onSurfaceVariant)
-                Text(maghrib.hm(), style = fonts.headlineMedium, color = colors.primary)
-                Text("${tr("Tarawih","التراويح","Tarawih")} · ${isha.plusMinutes(20).hm()}", style = fonts.labelSmall, color = colors.onSurfaceVariant)
+                Text(maghrib.hm(), style = fonts.headlineMedium.tnum(), color = colors.primary)
+                Text("${tr("Tarawih","التراويح","Tarawih")} · ${isha.plusMinutes(20).hm()}", style = fonts.labelSmall.tnum(), color = colors.onSurfaceVariant)
             }
         }
 
@@ -145,13 +145,13 @@ import androidx.compose.ui.unit.*
                 "\u2066$fastedCount / ${status.lengthOfMonth}\u2069 · ${tr("Tarawih","التراويح","Tarawih")}: ${amount(tarawihCount)}",
                 click = { go("fasting") }
             )
-            LinearProgressIndicator({ fastedCount.toFloat() / status.lengthOfMonth.coerceAtLeast(1) }, Modifier.fillMaxWidth())
+            LinearProgressIndicator({ fastedCount.toFloat() / status.lengthOfMonth.coerceAtLeast(1) }, Modifier.fillMaxWidth(), trackColor = extras.track)
         }
 
         // Ramadan Khatm plan (G7)
         Panel(Modifier.clickable { go("khatm") }) {
             PairLine(tr("Khatm spécial Ramadan","ختمة رمضان","Ramadan Khatm"), "\u2066$khatmPages / 604\u2069")
-            LinearProgressIndicator({ khatmPages / 604f }, Modifier.fillMaxWidth())
+            LinearProgressIndicator({ khatmPages / 604f }, Modifier.fillMaxWidth(), trackColor = extras.track)
             Text(tr("Objectif : 20 pages par jour (1 juz).","الهدف: 20 صفحة يومياً (جزء واحد).","Goal: 20 pages per day (1 juz)."), style = fonts.bodySmall, color = colors.onSurfaceVariant)
         }
 
@@ -211,7 +211,7 @@ import androidx.compose.ui.unit.*
     Page {
         Panel {
             PairLine(tr("Ramadan ${status.hijriYear}","رمضان ${status.hijriYear}","Ramadan ${status.hijriYear}"), "\u2066$fasted / $daysCount\u2069")
-            LinearProgressIndicator({ fasted.toFloat() / daysCount.coerceAtLeast(1) }, Modifier.fillMaxWidth())
+            LinearProgressIndicator({ fasted.toFloat() / daysCount.coerceAtLeast(1) }, Modifier.fillMaxWidth(), trackColor = extras.track)
             Text(
                 tr("Touchez un jour pour basculer : jeûné → à rattraper → non renseigné.","المس يوماً للتبديل: صائم ← قضاء ← غير محدد.","Tap a day to cycle: fasted → missed → unset."),
                 style = fonts.bodySmall, color = colors.onSurfaceVariant
@@ -232,12 +232,12 @@ import androidx.compose.ui.unit.*
                             val entry = byDate[d.toString()]
                             val bg = when (entry?.status) {
                                 "fasted" -> colors.primary
-                                "missed" -> colors.secondaryContainer
+                                "missed" -> extras.warmBg
                                 else -> colors.background
                             }
                             val fg = when (entry?.status) {
                                 "fasted" -> colors.onPrimary
-                                "missed" -> colors.onSecondaryContainer
+                                "missed" -> extras.warmFg
                                 else -> colors.onSurface
                             }
                             Box(

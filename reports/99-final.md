@@ -8,7 +8,7 @@ L'application **Salat** (`com.tsouli.salat`) est complète (étapes 0 à 8), com
 
 | Variante | Fichier | Taille |
 |---|---|---:|
-| **Release (R8 minifié, signé)** | `app/build/outputs/apk/release/app-release.apk` | **7,54 Mo** (7 905 288 octets) |
+| **Release (R8 minifié, signé)** | `app/build/outputs/apk/release/app-release.apk` | **7,60 Mo** (7 970 824 octets) |
 | Debug | `app/build/outputs/apk/debug/app-debug.apk` | 25,60 Mo (26 843 237 octets) |
 
 L'APK Release R8 respecte largement l'objectif (< 15 Mo) tout en incluant hors ligne les **deux Mushafs complets 604 pages à 15 lignes/page** — **Riwayat Warsh ʿan Nafiʿ** par défaut (KFGQPC Warsh V30 : 6 214 versets, police officielle `KFGQPC Warsh V30.ttf`, recherche FTS) et **Hafs ʿan ʿAsim** (Tanzil + KFGQPC Hafs V30 : 6 236 versets, police officielle `KFGQPC Hafs V30.ttf`) — ainsi que Manrope, Noto Sans Arabic, *Hisn al-Muslim* (202 entrées), les 99 noms d'Allah (Tirmidhi 3507) et l'intégralité d'*Al-Tafsir al-Muyassar* (6 236 versets).
@@ -31,18 +31,18 @@ L'APK Release R8 respecte largement l'objectif (< 15 Mo) tout en incluant hors l
 ### 1. Accueil
 | # | Écran | État | Captures FR / AR & remarques |
 |---|---|---|---|
-| 1.1 | Accueil | **Fait** | [FR](private/08-home-fr.png) · [AR](private/home-ar.png) · [AR base](private/base-ar.png) — ciel selon la prière, compte à rebours, 5 cases prières, accès rapide matin/soir selon Fajr–Asr, carte « Verset du jour » Tanzil, bannières vendredi et événements islamiques |
+| 1.1 | Accueil | **Fait** | [Pack Pro FR](private/pro-home.png) · [AR](private/home-ar.png) · [AR base](private/base-ar.png) — ciel selon la prière, compte à rebours `tnum`, 5 jalons de prière, 5 cercles tactiles, bannières contextuelles Duha / dernier tiers de la nuit / Vendredi Al-Kahf, accès rapide matin/soir, carte « Verset du jour » bordée d'or |
 
 ### 2. Prières
 | # | Écran | État | Captures FR / AR & remarques |
 |---|---|---|---|
-| 2.1 | Horaires du jour | **Fait** | [FR](private/horaires-day.png) (5 prières + Chourouq + Imsak/Duha/minuit/dernier tiers + accès Suivi) |
+| 2.1 | Horaires du jour | **Fait** | [Pack Pro FR](private/pro-prayers.png) (`SegmentedBar` Jour/Semaine/Mois/Suivi, 5 prières + Chourouq + Imsak/Duha/minuit/dernier tiers, coches circulaires, icônes muet atténuées) |
 | 2.2 | Horaires du mois / semaine | **Fait** | [Mois FR](private/horaires-month.png) · [Semaine FR](private/horaires-week.png) + partage image |
-| 2.3 | Détail d'une prière | **Fait** | [FR](private/horaires-detail.png) (Adhan/Notification/Muet en toutes lettres, son, rappel avant/après, ajustement ± min) |
-| 2.4 | Adhan en cours | **Fait** | [Écran verrouillé FR](private/08-adhan-lockscreen.png) · [Test FR](private/alarm-test.png) — plein écran par-dessus le verrouillage, ciel selon la prière, bouton Arrêter, douaa après l'adhan (Al-Bukhari 614 depuis *Hisn al-Muslim*) |
+| 2.3 | Détail d'une prière | **Fait** | [Pack Pro FR](private/pro-detail.png) (`SegmentedBar` Adhan/Notification/Muet, son, rappel avant/après, stepper précis `− / 0 min / +`) |
+| 2.4 | Adhan en cours | **Fait** | [Écran verrouillé FR](private/08-adhan-lockscreen.png) · [Test FR](private/alarm-test.png) — dégradé ciel continu bord à bord sans couture, bouton rouge cramoisi « Arrêter l'adhan », carte givrée pour la douaa après l'adhan (Al-Bukhari 614) |
 | 2.5 | Choix du son de l'adhan | **Partiel** | Sonnerie système + fichier audio du téléphone + volume + montée progressive + écoute. Aucun fichier d'adhan embarqué faute d'enregistrement à provenance et droits vérifiés |
-| 2.6 | Suivi des prières | **Fait** | [FR](private/06-prayer-tracking.png) (grille 7×5 : faite, en groupe, en retard, manquée) |
-| 2.7 | Statistiques des prières | **Fait** | [FR](private/06-prayer-stats.png) (semaine / mois, graphique 7 jours, série en cours, état vide) |
+| 2.6 | Suivi des prières | **Fait** | [FR](private/06-prayer-tracking.png) (grille 7×5 + pont intelligent `+1 Qada` lorsqu'une prière est marquée manquée) |
+| 2.7 | Statistiques des prières | **Fait** | [FR](private/06-prayer-stats.png) (semaine / mois, **Heatmap d'activité 30 jours**, graphique 7 jours, série en cours) |
 | 2.8 | Rattrapage (qada) | **Fait** | [FR](private/06-qada.png) (compteurs par prière persistés en Room, état « Tout est à jour ») |
 | 2.9 | Mode voyage | **Fait** | [FR](private/06-travel.png) (distance réelle depuis domicile, détection automatique ≥ 80 km, Qasr & Jamʿ) |
 
@@ -50,7 +50,7 @@ L'APK Release R8 respecte largement l'objectif (< 15 Mo) tout en incluant hors l
 | # | Écran | État | Captures FR / AR & remarques |
 |---|---|---|---|
 | 3.1 | Index | **Fait** | [Warsh FR](private/warsh-index.png) · [Hafs FR](private/index.png) (sélecteur Warsh/Hafs, Sourates, Juz, Hizb, Quarts, Pages, reprise depuis Room, raccourcis Khatm & Hifz) |
-| 3.2 | Lecture mode Mushaf | **Fait** | [Page 1](private/warsh-p1.png) · [Page 2](private/warsh-p2.png) · [Page 3 · 15 lignes](private/warsh-p3.png) · [Page 604](private/warsh-p604.png) — **mode par défaut en Riwayat Warsh ʿan Nafiʿ** (switchable en Hafs), 604 pages exactes à 15 lignes/page issues directement des archives SHA-256 vérifiées KFGQPC Warsh V30 & Hafs V30, encadrement doré, balayage RTL droite-gauche, toucher une ligne ouvre le menu verset |
+| 3.2 | Lecture mode Mushaf | **Fait** | [Pack Pro p. 3](private/pro-mushaf-p3.png) · [Page 1](private/warsh-p1.png) · [Page 2](private/warsh-p2.png) · [Page 604](private/warsh-p604.png) — **mode par défaut en Riwayat Warsh ʿan Nafiʿ** (switchable en Hafs), 604 pages exactes à 15 lignes/page (KFGQPC Warsh V30 & Hafs V30), ruban marque-page doré, ombre de reliure alternée, mode immersif plein écran, barre de navigation RTL 1–604, sélecteur papier 1 tap (`Clair / Sépia / Nuit / OLED`) |
 | 3.3 | Lecture mode texte | **Fait** | [FR](private/reader.png) (verset par verset, surlignage pendant l'écoute, thèmes clair/sépia/nuit, écran allumé) |
 | 3.4 | Menu d'un verset | **Fait** | [FR](private/07-reader-menu.png) · [Tafsir Muyassar](private/07-tafsir.png) (marque-pages 3 couleurs en Room, copier, partager image, écouter, répéter, mémoriser Hifz, Tafsir Muyassar) |
 | 3.5 | Lecteur audio | **Fait** | [FR](private/play2.png) · [Lecteur](private/player.png) (Media3/ExoPlayer + MediaSession, vitesse, suivant/précédent, mini-lecteur) |
@@ -68,15 +68,15 @@ L'APK Release R8 respecte largement l'objectif (< 15 Mo) tout en incluant hors l
 | # | Écran | État | Captures FR / AR & remarques |
 |---|---|---|---|
 | 4.1 | Catégories | **Fait** | [FR](private/04-adhkar-cats.png) (Matin/Soir avec progression Room, après prière, sommeil, réveil, favoris, douas courantes + recherche sur 111 catégories de *Hisn al-Muslim*) |
-| 4.2 | Lecture d'adhkar | **Fait** | [FR](private/04-adhkar-read.png) (carte tactile, compteur circulaire, retour haptique, état terminé / tout terminé, références de hadith, lien source) |
-| 4.3 | Favoris | **Fait** | [FR](private/04-adhkar-fav.png) (filtres Tous / Adhkar / Douas, état vide) |
-| 5.1 | Tasbih | **Fait** | [FR](private/04-tasbih.png) (tout l'écran compte + mention « Touchez l'écran pour compter » + bouton `+`, vibration au toucher et à l'objectif) |
+| 4.2 | Lecture d'adhkar | **Fait** | [Pack Pro FR](private/pro-adhkar.png) (glissement horizontal `HorizontalPager`, compteur animé avec onde tactile, retour haptique, références formatées en puces `•`, lien source) |
+| 4.3 | Favoris | **Fait** | [FR](private/04-adhkar-fav.png) (`SegmentedBar` Tous / Adhkar / Douas, état vide) |
+| 5.1 | Tasbih | **Fait** | [Pack Pro FR](private/pro-tasbih.png) (tout l'écran + **boutons Volume physiques** comptent, pastilles d'étapes `سبحان الله · الحمد لله · الله أكبر`, anneau animé, boutons neutres, vibration) |
 | 5.2 | Séquences et historique | **Fait** | [FR](private/04-tasbih-hist.png) (33/33/34 ou personnalisé, graphique 7 jours depuis Room `tasbih_session`) |
 
 ### 6. Qibla
 | # | Écran | État | Captures FR / AR & remarques |
 |---|---|---|---|
-| 6.1 | Boussole Qibla | **Fait** | [FR](private/qibla-fr.png) · [AR](private/qibla-ar.png) (calcul dynamique : 93,7° et 4 824 km pour Casablanca, unité arabe `كم` isolée) |
+| 6.1 | Boussole Qibla | **Fait** | [Pack Pro FR](private/pro-qibla.png) · [AR](private/qibla-ar.png) (4 points cardinaux `N/E/S/W` / `ش/ق/ج/غ`, badge Kaaba encadré d'or, halo émeraude à l'alignement `±3°`, calcul dynamique) |
 | 6.2 | Calibration | **Fait** | [FR](private/calibration.png) (animation en 8) |
 
 ### 7. Calendrier & 8. Ramadan
@@ -85,7 +85,7 @@ L'APK Release R8 respecte largement l'objectif (< 15 Mo) tout en incluant hors l
 | 7.1 | Calendrier du mois | **Fait** | [FR](private/05-calendar.png) (grégorien + hégirien côte à côte, ajustement `−2` à `+2` j, points jeûnes & événements) |
 | 7.2 | Détail d'un jour | **Fait** | [FR](private/05-day-detail.png) (dates, événements, jeûne conseillé + case jeûne, horaires du jour) |
 | 7.3 | Événements à venir | **Fait** | [FR](private/05-events.png) (Islamiques, Fêtes nationales marocaines, prochains jeûnes surérogatoires) |
-| 7.4 | Convertisseur de dates | **Fait** | [FR](private/05-converter.png) (bidirectionnel grégorien ↔ hégirien avec ajustement) |
+| 7.4 | Convertisseur de dates | **Fait** | [Pack Pro FR](private/pro-converter.png) (bidirectionnel grégorien ↔ hégirien, `DatePickerDialog` M3 + steppers compacts Jour/Mois/Année sans coupure de texte) |
 | 8.1 | Tableau Ramadan | **Fait** | [FR](private/05-ramadan.png) (avant Ramadan + pendant Ramadan : Suhour = Imsak soit Fajr − 10 min, Iftar/Rupture du jeûne, 10 dernières nuits/nuits impaires, Tarawih, Khatm, Zakat al-Fitr, rappels, douas authentiques du jeûne) |
 | 8.2 | Suivi des jeûnes | **Fait** | [FR](private/05-fasting.png) (grille 29/30 jours selon la durée lunaire, rattrapages qada, compteur jeûnes surérogatoires) |
 
@@ -94,13 +94,13 @@ L'APK Release R8 respecte largement l'objectif (< 15 Mo) tout en incluant hors l
 |---|---|---|---|
 | 9.1 | Menu Plus | **Fait** | [FR](private/07-more.png) (grille 2×3 + Tasbih, Réglages, Sauvegarde, À propos) |
 | 9.2 | Mosquées proches | **Fait** | [FR](private/07-mosques.png) · [Repli](private/08-mosques.png) (API Overpass OSM avec miroir de secours `overpass.kumi.systems`, position arrondie à 3 décimales, carte relative + itinéraire + gestion hors ligne) |
-| 9.3 | Calculateur de Zakat | **Fait** | [FR](private/07-zakat.png) (MAD/EUR/USD, cours manuels or/argent au gramme + date de saisie, nisab or 85 g / argent 595 g, résultat 2,5 % ou sous le nisab) |
-| 9.4 | 99 noms d'Allah | **Fait** | [FR](private/07-names99.png) (99 noms exacts de Tirmidhi 3507, recherche, fiche détaillée, suivi de mémorisation) |
+| 9.3 | Calculateur de Zakat | **Fait** | [Pack Pro FR](private/pro-zakat.png) (carte résultat live en haut, `SegmentedBar` MAD/EUR/USD et Nisab Or 85 g / Argent 595 g, cours manuels + date) |
+| 9.4 | 99 noms d'Allah | **Fait** | [Pack Pro FR](private/pro-names99.png) (99 noms exacts de Tirmidhi 3507, mode **Grille** + mode **Flashcards** de mémorisation, recherche, progression) |
 | 10.1 | Réglages | **Fait** | [FR](private/08-settings-fr.png) (toutes sections + test alarme 6 s) |
 | 10.2 | Lieu et méthode | **Fait** | [FR](private/place.png) (GPS, villes, méthodes Maroc/MWL/Umm al-Qura, école Asr) |
 | 10.3 | Silence pendant la prière | **Fait** | [FR](private/silence.png) (libellé/valeur séparés, 20 min / 40 min vendredi, plages 5–60 / 10–90) |
 | 10.4 | Rappels | **Fait** | [FR](private/07-reminders.png) (tous les rappels regroupés et désactivés par défaut) |
-| 10.5 | Apparence | **Fait** | [FR](private/07-appearance.png) (langue FR/AR/EN, thème clair/sombre/auto, 5 palettes d'accent WCAG AA, taille 90–120 %) |
+| 10.5 | Apparence | **Fait** | [FR](private/07-appearance.png) (langue FR/AR/EN, thème **Clair / Sombre / OLED noir pur / Auto**, 5 palettes d'accent WCAG AA, `SegmentedBar` taille 90–120 %) |
 | 10.6 | Sauvegarde et restauration | **Fait** | [FR](private/07-backup.png) (export/import JSON complet préférences + 11 tables Room via sélecteur Android / Google Drive) |
 | 10.7 | État du système | **Fait** | [FR](private/provider.png) (permissions + diagnostic `content://com.tsouli.salat.prayer/next`) |
 | 10.8 | À propos | **Fait** | [FR](private/07-about.png) (version 1.0, toutes sources et licences détaillées) |

@@ -1,37 +1,24 @@
 package com.tsouli.salat.feature
 
 import com.tsouli.salat.*
-import com.tsouli.salat.core.database.*
-import com.tsouli.salat.core.datastore.*
 import com.tsouli.salat.core.designsystem.*
 import com.tsouli.engine.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.datastore.preferences.core.Preferences
-import java.time.*
-import java.time.format.DateTimeFormatter
-import java.util.Locale
-import kotlinx.coroutines.*
-import android.content.Intent
+import android.hardware.*
+import android.os.*
+import androidx.compose.animation.core.*
 import androidx.compose.runtime.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.*
 import androidx.compose.material3.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.ui.*
-import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.*
-
-
-import android.hardware.*
-import android.os.*
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.animation.core.*
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.*
 import kotlin.math.*
 
 @Composable fun Compass(p:Preferences,go:(String)->Unit) {
@@ -71,8 +58,11 @@ import kotlin.math.*
     val ink=colors.primary
     val paper=colors.surface
     val line=colors.outlineVariant
-    val gold=colors.onSecondaryContainer
-    val north=tr("N","ش","N")
+    val muted=colors.onSurfaceVariant
+    val gold=extras.gold
+    val warmBg=extras.warmBg
+    val cardinals=listOf(tr("N","ش","N"), tr("E","ق","E"), tr("S","ج","S"), tr("W","غ","W"))
+
     Page {
         Box(Modifier.fillMaxWidth(),Alignment.Center){CityLine(place,go)}
         Text(when{
@@ -80,25 +70,51 @@ import kotlin.math.*
             !reliable->tr("Calibrez la boussole","عاير البوصلة","Calibrate compass")
             aligned->tr("Vous êtes aligné","أنت في اتجاه القبلة","Aligned")
             else->(if(rotation>0)tr("À droite","إلى اليمين","Turn right") else tr("À gauche","إلى اليسار","Turn left"))+" "+amount(abs(rotation).roundToInt(),"°")
-        },Modifier.fillMaxWidth(),textAlign=TextAlign.Center,style=fonts.headlineMedium)
+        },Modifier.fillMaxWidth(),textAlign=TextAlign.Center,style=fonts.headlineMedium.tnum())
+        if(aligned) Box(Modifier.fillMaxWidth(), Alignment.Center) { Pill(tr("Aligné · Vibration","متوافق · اهتزاز","Aligned · Haptic")) }
+
         if(sensor!=null) Canvas(Modifier.fillMaxWidth().padding(18.dp).aspectRatio(1f)) {
             val r=size.minDimension/2
-            drawCircle(paper)
-            drawCircle(if(aligned)ink else line,r-3.dp.toPx(),style=Stroke(3.dp.toPx()))
+            if(aligned) {
+                drawCircle(ink.copy(alpha = 0.16f), r)
+            }
+            drawCircle(paper, r - 6.dp.toPx())
+            drawCircle(if(aligned) ink else line, r - 6.dp.toPx(), style = Stroke(if(aligned) 4.dp.toPx() else 2.5.dp.toPx()))
+            drawCircle(line.copy(alpha = 0.55f), r * 0.72f, style = Stroke(1.dp.toPx()))
             rotate(-(azimuth?:0.0).toFloat()){
                 repeat(72){i->rotate(i*5f){
-                    drawLine(if(i%3==0)ink else line,center-Offset(0f,r*.91f),center-Offset(0f,r*(if(i%3==0).82f else .86f)),2.dp.toPx())
+                    drawLine(if(i%3==0)ink else line,center-Offset(0f,r*.90f),center-Offset(0f,r*(if(i%3==0).81f else .85f)),2.dp.toPx())
                 }}
-                drawContext.canvas.nativeCanvas.drawText(north,center.x,center.y-r*.66f,android.graphics.Paint(1).apply{color=ink.toArgb();textSize=18.sp.toPx();textAlign=android.graphics.Paint.Align.CENTER})
+                cardinals.forEachIndexed { idx, lbl ->
+                    rotate(idx * 90f) {
+                        drawContext.canvas.nativeCanvas.drawText(
+                            lbl,
+                            center.x,
+                            center.y - r * 0.62f,
+                            android.graphics.Paint(1).apply {
+                                color = (if(idx == 0) ink else muted).toArgb()
+                                textSize = 15.sp.toPx()
+                                isFakeBoldText = idx == 0
+                                textAlign = android.graphics.Paint.Align.CENTER
+                            }
+                        )
+                    }
+                }
             }
-            if(reliable)rotate(rotation.toFloat()){
-                val pointer=Path().apply {moveTo(center.x,center.y-.68f*r);lineTo(center.x+r*.12f,center.y+r*.06f);lineTo(center.x,center.y);lineTo(center.x-r*.12f,center.y+r*.06f);close()}
+            if(reliable) rotate(rotation.toFloat()){
+                val pointer=Path().apply {moveTo(center.x,center.y-.56f*r);lineTo(center.x+r*.11f,center.y+r*.06f);lineTo(center.x,center.y);lineTo(center.x-r*.11f,center.y+r*.06f);close()}
                 drawPath(pointer,ink)
                 rotate(180f){drawPath(pointer,line)}
                 drawCircle(gold,r*.055f)
-                val pos=center-Offset(.08f*r,.93f*r)
-                drawRect(Color(0xff162c2a),pos,androidx.compose.ui.geometry.Size(.16f*r,.16f*r))
-                drawLine(Color(0xffffda92),pos+Offset(0f,r*.05f),pos+Offset(.16f*r,r*.05f),4.dp.toPx())
+                // High-contrast golden-framed Kaaba badge (always readable in dark & light themes!)
+                val kaabaCenter = center - Offset(0f, r * 0.78f)
+                drawCircle(warmBg, r * 0.13f, kaabaCenter)
+                drawCircle(gold, r * 0.13f, kaabaCenter, style = Stroke(2.dp.toPx()))
+                val kSize = r * 0.13f
+                val pos = kaabaCenter - Offset(kSize / 2f, kSize / 2f)
+                drawRect(Color(0xff14201f), pos, androidx.compose.ui.geometry.Size(kSize, kSize))
+                drawRect(Color(0xffffda92), pos, androidx.compose.ui.geometry.Size(kSize, kSize), style = Stroke(1.2.dp.toPx()))
+                drawLine(Color(0xffffda92), pos + Offset(0f, kSize * 0.34f), pos + Offset(kSize, kSize * 0.34f), 3.dp.toPx())
             }
         }
         Panel {
@@ -108,6 +124,7 @@ import kotlin.math.*
         if(sensor!=null)Action(tr("Calibration","المعايرة","Calibration"),soft=true){go("calibrate")}
     }
 }
+
 @Composable fun Calibration(){
     val loop=rememberInfiniteTransition(label="eight")
     val t by loop.animateFloat(0f,(2*PI).toFloat(),infiniteRepeatable(tween(5000,easing=LinearEasing)),label="motion")

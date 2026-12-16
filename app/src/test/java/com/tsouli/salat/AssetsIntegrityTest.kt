@@ -3,6 +3,7 @@ package com.tsouli.salat
 import com.tsouli.salat.core.designsystem.AccentPalettes
 import com.tsouli.salat.core.designsystem.Day
 import com.tsouli.salat.core.designsystem.Night
+import com.tsouli.salat.core.designsystem.OledNight
 import androidx.compose.ui.graphics.Color
 import java.io.File
 import kotlin.math.pow
@@ -60,7 +61,12 @@ class AssetsIntegrityTest {
         }
         assertTrue(contrast(Day.onSurfaceVariant, Day.surface) >= 4.5, "Day secondary text")
         assertTrue(contrast(Night.onSurfaceVariant, Night.surface) >= 4.5, "Night secondary text")
-        assertTrue(contrast(Day.onSecondaryContainer, Day.secondaryContainer) >= 4.5, "Day warm pill")
-        assertTrue(contrast(Night.onSecondaryContainer, Night.secondaryContainer) >= 4.5, "Night warm pill")
+        assertTrue(contrast(OledNight.onSurfaceVariant, OledNight.surface) >= 4.5, "OLED secondary text")
+        assertTrue(contrast(Day.onSecondaryContainer, Day.secondaryContainer) >= 4.5, "Day neutral container")
+        assertTrue(contrast(Night.onSecondaryContainer, Night.secondaryContainer) >= 4.5, "Night neutral container")
+        assertTrue(contrast(Day.onError, Day.error) >= 4.5, "Day crimson error")
+        assertTrue(contrast(Night.onError, Night.error) >= 4.5, "Night crimson error")
+        assertTrue(contrast(Color(0xff794217), Color(0xfffff0d9)) >= 4.5, "Day warm gold pill")
+        assertTrue(contrast(Color(0xffffd197), Color(0xff3d2f22)) >= 4.5, "Night warm gold pill")
     }
 }

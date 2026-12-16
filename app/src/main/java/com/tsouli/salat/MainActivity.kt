@@ -1,10 +1,13 @@
 package com.tsouli.salat
 
 import android.os.Bundle
+import android.view.KeyEvent
 import com.tsouli.salat.scheduling.*
 import com.tsouli.salat.feature.*
 import androidx.activity.*
 import androidx.activity.compose.setContent
+import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.*
 import com.tsouli.salat.core.database.*
@@ -17,15 +20,33 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.unit.*
+import kotlinx.coroutines.flow.MutableSharedFlow
+
+object TasbihVolumeBus {
+    @Volatile var active: Boolean = false
+    val taps = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
+}
 
 @AndroidEntryPoint
 class MainActivity:ComponentActivity() {
     private val vm by viewModels<PreferencesModel>()
     private val pendingRoute = mutableStateOf<String?>(null)
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if(TasbihVolumeBus.active && (event.keyCode == KeyEvent.KEYCODE_VOLUME_UP || event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)) {
+            if(event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                TasbihVolumeBus.taps.tryEmit(Unit)
+            }
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -80,19 +101,47 @@ class MainActivity:ComponentActivity() {
     val tabs=listOf("home","prayer","quran","adhkar","more")
     val labels=listOf(tr("Accueil","الرئيسية","Home"),tr("Prières","الصلاة","Prayers"),
         tr("Coran","القرآن","Quran"),tr("Adhkar","الأذكار","Adhkar"),tr("Plus","المزيد","More"))
-    val icons=listOf(Icons.Outlined.Home,Icons.Outlined.WbSunny,Icons.Outlined.MenuBook,Icons.Outlined.NightsStay,Icons.Outlined.GridView)
+    val icons=listOf(Icons.Outlined.Home,Icons.Outlined.WbSunny,Icons.AutoMirrored.Outlined.MenuBook,Icons.Outlined.NightsStay,Icons.Outlined.GridView)
+    val audioState by Audio.state.collectAsState()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+
     Scaffold(bottomBar={
-        if(current?.destination?.route in tabs) NavigationBar(containerColor=colors.surface) {
-            tabs.forEachIndexed { i,route ->
-                NavigationBarItem(current?.destination?.route==route,{
-                    nav.navigate(route){popUpTo("home"){saveState=true};launchSingleTop=true;restoreState=true}
-                },{Icon(icons[i],null)},label={Text(labels[i],style=fonts.labelSmall,maxLines=1)},
-                    colors=NavigationBarItemDefaults.colors(indicatorColor=colors.primaryContainer,
-                        selectedIconColor=colors.onPrimaryContainer,selectedTextColor=colors.primary))
+        if(current?.destination?.route in tabs) Column {
+            // Globally docked audio mini-player across all main tabs
+            if(audioState.id != 0) {
+                val riwaya = p.riwaya()
+                val ref = "${audioState.surah}:${audioState.ayah}"
+                MiniPlayer(
+                    label = ref,
+                    artist = voices.getOrElse(audioState.voice){ voices.first() }.label(),
+                    playing = audioState.playing,
+                    toggle = { Audio.command(ctx, "toggle", riwaya = riwaya) },
+                    next = { Audio.command(ctx, "next", riwaya = riwaya) },
+                    close = { Audio.command(ctx, "close", riwaya = riwaya) },
+                    open = { go("audio") }
+                )
+            }
+            HorizontalDivider(thickness = 0.8.dp, color = colors.outlineVariant.copy(alpha = 0.7f))
+            NavigationBar(containerColor=colors.surface, tonalElevation = 0.dp) {
+                tabs.forEachIndexed { i,route ->
+                    NavigationBarItem(current?.destination?.route==route,{
+                        nav.navigate(route){popUpTo("home"){saveState=true};launchSingleTop=true;restoreState=true}
+                    },{Icon(icons[i],null)},label={Text(labels[i],style=fonts.labelSmall,maxLines=1)},
+                        colors=NavigationBarItemDefaults.colors(indicatorColor=colors.primaryContainer,
+                            selectedIconColor=colors.onPrimaryContainer,selectedTextColor=colors.primary))
+                }
             }
         }
     }) { padding ->
-        NavHost(nav,"home",Modifier.padding(padding)) {
+        NavHost(
+            navController = nav,
+            startDestination = "home",
+            modifier = Modifier.padding(padding),
+            enterTransition = { fadeIn(tween(180)) + slideInHorizontally(tween(200)) { it / 14 } },
+            exitTransition = { fadeOut(tween(140)) },
+            popEnterTransition = { fadeIn(tween(180)) + slideInHorizontally(tween(200)) { -it / 14 } },
+            popExitTransition = { fadeOut(tween(140)) + slideOutHorizontally(tween(180)) { it / 14 } }
+        ) {
             tabs.forEachIndexed { i,route ->
                 composable(route) {
                     Column {
@@ -231,7 +280,7 @@ class MainActivity:ComponentActivity() {
                             Panel {
                                 Item(Icons.Outlined.LocationOn,tr("Lieu et méthode","الموقع والحساب","Location and method"),click={go("place")})
                                 Item(Icons.Outlined.NotificationsActive,tr("Rappels","التذكيرات","Reminders"),click={go("reminders")})
-                                Item(Icons.Outlined.MenuBook,tr("Réglages de lecture Coran","إعدادات قراءة القرآن","Quran reading settings"),click={go("readerSettings")})
+                                Item(Icons.AutoMirrored.Outlined.MenuBook,tr("Réglages de lecture Coran","إعدادات قراءة القرآن","Quran reading settings"),click={go("readerSettings")})
                                 Item(Icons.Outlined.Palette,tr("Apparence et langue","المظهر واللغة","Appearance & language"),click={go("appearance")})
                                 Item(Icons.Outlined.CloudDone,tr("Sauvegarde et restauration","النسخ الاحتياطي والاستعادة","Backup & restore"),click={go("backup")})
                                 Item(Icons.Outlined.Shield,tr("État du système","حالة النظام","System status"),click={go("status")})
@@ -247,26 +296,30 @@ class MainActivity:ComponentActivity() {
 }
 
 @Composable fun Page(content:@Composable ColumnScope.()->Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=19.dp,vertical=6.dp),
-        verticalArrangement=Arrangement.spacedBy(14.dp),content=content)
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 26.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        content = content
+    )
 }
 
 @Composable fun Appearance(vm:PreferencesModel) {
     val data by vm.preferences.collectAsStateWithLifecycle()
+    val langs = listOf("fr", "ar", "en")
+    val themes = listOf("auto", "light", "dark", "oled")
     Panel {
         Text(tr("Langue","اللغة","Language"),style=fonts.titleMedium)
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
-            listOf("fr" to "Français","ar" to "العربية","en" to "English").forEach{(code,name)->
-                FilterChip(Language.current==code,{vm.save("language",code)},{Text(name)})
-            }
-        }
+        SegmentedBar(
+            labels = listOf("Français", "العربية", "English"),
+            selectedIndex = langs.indexOf(Language.current).coerceAtLeast(0),
+            onSelect = { vm.save("language", langs[it]) }
+        )
         Text(tr("Apparence","المظهر","Appearance"),style=fonts.titleMedium)
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
-            listOf("auto" to tr("Auto","تلقائي","Auto"),"light" to tr("Clair","فاتح","Light"),
-                "dark" to tr("Sombre","داكن","Dark")).forEach{(code,name)->
-                FilterChip(data?.value("theme","auto")==code,{vm.save("theme",code)},{Text(name)})
-            }
-        }
+        SegmentedBar(
+            labels = listOf(tr("Auto","تلقائي","Auto"), tr("Clair","فاتح","Light"), tr("Sombre","داكن","Dark"), "OLED"),
+            selectedIndex = themes.indexOf(data?.value("theme", "auto") ?: "auto").coerceAtLeast(0),
+            onSelect = { vm.save("theme", themes[it]) }
+        )
     }
 }
 
@@ -286,7 +339,7 @@ class MainActivity:ComponentActivity() {
         }
         var minutes by remember { mutableFloatStateOf(20f) }
         PairLine(tr("Chaque prière","كل صلاة","Each prayer"),amount(minutes.toInt(),"min","دقيقة"))
-        Slider(minutes,{minutes=it},valueRange=5f..60f,steps=54)
+        Slider(minutes,{minutes=it},valueRange=5f..60f,colors=SliderDefaults.colors(inactiveTrackColor=extras.track))
     }
     var n by remember { mutableIntStateOf(0) }
     Box(Modifier.fillMaxWidth(),Alignment.Center){Counter(n,33){n=(n+1)%34}}

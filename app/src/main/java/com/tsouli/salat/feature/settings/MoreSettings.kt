@@ -93,15 +93,12 @@ import org.json.JSONObject
 
         Panel {
             PairLine(tr("Taille du texte","حجم النص","Text size"), "\u2066${(scale * 100).toInt()} %\u2069")
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                listOf("0.9" to "90%", "1.0" to "100%", "1.1" to "110%", "1.2" to "120%").forEach { (v, lbl) ->
-                    FilterChip(
-                        selected = p.value("fontScale", "1.0") == v,
-                        onClick = { vm.save("fontScale", v) },
-                        label = { Text(lbl) }
-                    )
-                }
-            }
+            val scales = listOf("0.9" to "90%", "1.0" to "100%", "1.1" to "110%", "1.2" to "120%")
+            SegmentedBar(
+                labels = scales.map { it.second },
+                selectedIndex = scales.indexOfFirst { it.first == p.value("fontScale", "1.0") }.coerceAtLeast(1),
+                onSelect = { vm.save("fontScale", scales[it].first) }
+            )
         }
     }
 }

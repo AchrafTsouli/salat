@@ -110,6 +110,15 @@ object TasbihOps {
         scope.launch { TasbihOps.increment(ctx, ctx.preferences, vm.db) }
     }
 
+    // Intercept hardware volume buttons while Tasbih screen is active
+    DisposableEffect(Unit) {
+        TasbihVolumeBus.active = true
+        onDispose { TasbihVolumeBus.active = false }
+    }
+    LaunchedEffect(Unit) {
+        TasbihVolumeBus.taps.collect { tap() }
+    }
+
     Box(
         Modifier
             .fillMaxSize()
@@ -131,6 +140,25 @@ object TasbihOps {
                     Pill("\u2066${state.step + 1} / ${labels.size.coerceAtLeast(1)}\u2069")
                     if(state.reached) Pill(tr("Objectif atteint","اكتمل الهدف","Target reached"), true)
                 }
+                if (labels.size > 1) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        labels.forEachIndexed { idx, lbl ->
+                            val current = idx == state.step
+                            Surface(
+                                shape = CircleShape,
+                                color = if (current) colors.primaryContainer else extras.track,
+                                contentColor = if (current) colors.onPrimaryContainer else colors.onSurfaceVariant
+                            ) {
+                                Text(
+                                    lbl,
+                                    Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    style = fonts.labelSmall.copy(textDirection = TextDirection.Rtl),
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
                 Text(
                     dhikrLabel,
                     style = fonts.headlineLarge.copy(fontSize = 34.sp, lineHeight = 52.sp, textDirection = TextDirection.Rtl),
@@ -142,7 +170,7 @@ object TasbihOps {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Counter(state.count, state.currentTarget) { tap() }
                 Text(
-                    tr("Touchez l’écran pour compter","المس الشاشة للعدّ","Tap anywhere to count"),
+                    tr("Touchez l’écran ou les boutons Volume pour compter","المس الشاشة أو أزرار الصوت للعدّ","Tap anywhere or use Volume keys to count"),
                     style = fonts.bodySmall,
                     color = colors.onSurfaceVariant,
                     textAlign = TextAlign.Center
@@ -157,7 +185,8 @@ object TasbihOps {
                 ) {
                     FilledTonalIconButton(
                         onClick = { scope.launch { TasbihOps.reset(ctx, ctx.preferences) } },
-                        modifier = Modifier.size(52.dp)
+                        modifier = Modifier.size(52.dp),
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = extras.track, contentColor = colors.onSurface)
                     ) {
                         Icon(Icons.Outlined.Refresh, tr("Réinitialiser","إعادة الضبط","Reset"))
                     }
@@ -170,7 +199,8 @@ object TasbihOps {
                     }
                     FilledTonalIconButton(
                         onClick = { go("tasbihHistory") },
-                        modifier = Modifier.size(52.dp)
+                        modifier = Modifier.size(52.dp),
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = extras.track, contentColor = colors.onSurface)
                     ) {
                         Icon(Icons.Outlined.List, tr("Séquences et historique","التسلسلات والسجل","Sequences & history"))
                     }
@@ -206,18 +236,13 @@ object TasbihOps {
     val scope = rememberCoroutineScope()
 
     Page {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
-                selected = !state.custom,
-                onClick = { vm.update(mapOf("tasbih_mode" to "preset", "tasbih_step" to "0", "tasbih_count" to "0")) },
-                label = { Text("33 · 33 · 34") }
-            )
-            FilterChip(
-                selected = state.custom,
-                onClick = { vm.update(mapOf("tasbih_mode" to "custom", "tasbih_step" to "0", "tasbih_count" to "0")) },
-                label = { Text(tr("Personnalisé","مخصص","Custom")) }
-            )
-        }
+        SegmentedBar(
+            labels = listOf("33 · 33 · 34", tr("Personnalisé","مخصص","Custom")),
+            selectedIndex = if (state.custom) 1 else 0,
+            onSelect = { idx ->
+                vm.update(mapOf("tasbih_mode" to if (idx == 1) "custom" else "preset", "tasbih_step" to "0", "tasbih_count" to "0"))
+            }
+        )
 
         Panel {
             labels.forEachIndexed { idx, label ->

@@ -158,6 +158,14 @@ import androidx.compose.ui.unit.*
             PairLine(tr("Pages lues (7 jours)","صفحات مقروءة (7 أيام)","Pages read (7 days)"), amount(weekPages))
             PairLine(tr("Série de lecture","أيام متتالية","Reading streak"), amount(readingStreak, "j", "ي", "d"))
         }
+        val last30Pages = remember(pagesByDate, today) {
+            (0L..29L).map { i -> pagesByDate[today.minusDays(29 - i).toString()] ?: 0 }
+        }
+        ActivityHeatmap(
+            title = tr("Régularité de lecture · 30 jours","انتظام القراءة · 30 يوماً","Reading consistency · 30 days"),
+            values = last30Pages,
+            maxPerDay = 20
+        )
     }
 }
 

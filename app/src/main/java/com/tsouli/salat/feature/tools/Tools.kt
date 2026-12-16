@@ -203,11 +203,24 @@ private suspend fun fetchNearbyMosques(lat:Double, lon:Double):List<MosqueItem> 
     val zakatDue = if (eligible) totalWealth * 0.025 else 0.0
 
     Page {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("MAD", "EUR", "USD").forEach { c ->
-                FilterChip(currency == c, { vm.save("zakat_currency", c) }, { Text(c) })
-            }
+        // Live Result Hero at the TOP so user sees Zakat & Nisab update live!
+        Hero(if (eligible) Sky.ASR else Sky.ISHA) {
+            Text(
+                if (eligible) tr("Zakat à verser · 2,5 %","الزكاة الواجبة · 2,5 %","Zakat due · 2.5%")
+                else tr("Sous le nisab","دون النصاب","Below Nisab"),
+                style = fonts.labelMedium
+            )
+            Text(amount(zakatDue.roundToInt(), currency), style = fonts.headlineLarge.copy(fontSize = 36.sp).tnum())
+            Text("${tr("Patrimoine net","صافي المال","Net wealth")} · ${amount(totalWealth.roundToInt(), currency)}", style = fonts.bodySmall.tnum())
+            Text("${tr("Nisab","النصاب","Nisab")} · ${amount(nisab.roundToInt(), currency)}", style = fonts.bodySmall.tnum())
         }
+
+        val currencies = listOf("MAD", "EUR", "USD")
+        SegmentedBar(
+            labels = currencies,
+            selectedIndex = currencies.indexOf(currency).coerceAtLeast(0),
+            onSelect = { vm.save("zakat_currency", currencies[it]) }
+        )
 
         // Manual prices per gram + date
         Panel {
@@ -222,10 +235,11 @@ private suspend fun fetchNearbyMosques(lat:Double, lon:Double):List<MosqueItem> 
                     Modifier.weight(1f), label = { Text(tr("Argent ($currency/g)","الفضة ($currency/غ)","Silver ($currency/g)")) }, singleLine = true
                 )
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(!useSilverNisab, { vm.save("zakat_nisab", "gold") }, { Text(tr("Nisab Or (85 g)","نصاب الذهب (85 غ)","Gold Nisab (85 g)")) })
-                FilterChip(useSilverNisab, { vm.save("zakat_nisab", "silver") }, { Text(tr("Nisab Argent (595 g)","نصاب الفضة (595 غ)","Silver Nisab (595 g)")) })
-            }
+            SegmentedBar(
+                labels = listOf(tr("Nisab Or (85 g)","نصاب الذهب (85 غ)","Gold Nisab (85 g)"), tr("Nisab Argent (595 g)","نصاب الفضة (595 غ)","Silver Nisab (595 g)")),
+                selectedIndex = if (useSilverNisab) 1 else 0,
+                onSelect = { vm.save("zakat_nisab", if (it == 1) "silver" else "gold") }
+            )
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(
                     if (priceDate.isEmpty()) tr("Date non enregistrée","لم يُحفظ التاريخ","Date not saved")
@@ -250,18 +264,6 @@ private suspend fun fetchNearbyMosques(lat:Double, lon:Double):List<MosqueItem> 
             OutlinedTextField(cash, { cash = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' } }, Modifier.fillMaxWidth(), label = { Text(tr("Épargne et liquidités ($currency)","المدخرات والسيولة ($currency)","Cash & savings ($currency)")) }, singleLine = true)
             OutlinedTextField(investments, { investments = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' } }, Modifier.fillMaxWidth(), label = { Text(tr("Placements / commerce ($currency)","استثمارات وتجارة ($currency)","Investments / trade ($currency)")) }, singleLine = true)
             OutlinedTextField(debts, { debts = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' } }, Modifier.fillMaxWidth(), label = { Text(tr("Dettes exigibles à déduire ($currency)","الديون المستحقة ($currency)","Short-term debts ($currency)")) }, singleLine = true)
-        }
-
-        // Result Hero
-        Hero(if (eligible) Sky.ASR else Sky.ISHA) {
-            Text(
-                if (eligible) tr("Zakat à verser · 2,5 %","الزكاة الواجبة · 2,5 %","Zakat due · 2.5%")
-                else tr("Sous le nisab","دون النصاب","Below Nisab"),
-                style = fonts.labelMedium
-            )
-            Text(amount(zakatDue.roundToInt(), currency), style = fonts.headlineLarge.copy(fontSize = 36.sp))
-            Text("${tr("Patrimoine net","صافي المال","Net wealth")}: ${amount(totalWealth.roundToInt(), currency)}", style = fonts.bodySmall)
-            Text("${tr("Nisab","النصاب","Nisab")}: ${amount(nisab.roundToInt(), currency)}", style = fonts.bodySmall)
         }
     }
 }
@@ -290,6 +292,8 @@ object Names99Data {
     val (sourceLabel, allNames) = remember { Names99Data.load(ctx) }
     var query by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<DivineName?>(null) }
+    var mode by remember { mutableIntStateOf(0) } // 0 = Grid, 1 = Flashcards
+    var cardIdx by remember { mutableIntStateOf(0) }
 
     val memorized = remember(p) {
         p.value("names99_mem", "").split(',').mapNotNull { it.toIntOrNull() }.toSet()
@@ -307,47 +311,105 @@ object Names99Data {
     Page {
         Panel {
             PairLine(tr("Mémorisés","المحفوظة","Memorized"), "\u2066${memorized.size} / 99\u2069")
-            LinearProgressIndicator({ memorized.size / 99f }, Modifier.fillMaxWidth())
+            LinearProgressIndicator({ memorized.size / 99f }, Modifier.fillMaxWidth(), trackColor = extras.track)
             Text(sourceLabel, style = fonts.bodySmall.copy(textDirection = TextDirection.Rtl), color = colors.onSurfaceVariant)
         }
 
-        OutlinedTextField(
-            query, { query = it }, Modifier.fillMaxWidth(),
-            label = { Text(tr("Rechercher en arabe ou par numéro","ابحث بالعربية أو بالرقم","Search in Arabic or by number")) },
-            singleLine = true
+        SegmentedBar(
+            labels = listOf(tr("Grille","شبكة","Grid"), tr("Flashcards","بطاقات الحفظ","Flashcards")),
+            selectedIndex = mode,
+            onSelect = { mode = it }
         )
 
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            filtered.chunked(3).forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    row.forEach { n ->
-                        val mem = n.index in memorized
-                        Surface(
-                            onClick = { selected = n },
-                            modifier = Modifier.weight(1f),
-                            shape = MaterialTheme.shapes.medium,
-                            color = if (mem) colors.primaryContainer else colors.surface
-                        ) {
-                            Column(
-                                Modifier.padding(vertical = 12.dp, horizontal = 6.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(
-                                    if (mem) "${n.index} ✓" else "${n.index}",
-                                    style = fonts.labelSmall,
-                                    color = if (mem) colors.onPrimaryContainer else colors.onSurfaceVariant
-                                )
-                                Text(
-                                    n.arabic,
-                                    style = fonts.titleMedium.copy(textDirection = TextDirection.Rtl),
-                                    textAlign = TextAlign.Center,
-                                    color = if (mem) colors.onPrimaryContainer else colors.onSurface
-                                )
-                            }
+        if (mode == 1 && allNames.isNotEmpty()) {
+            val cur = allNames[cardIdx.coerceIn(0, allNames.lastIndex)]
+            val mem = cur.index in memorized
+            Panel {
+                Column(
+                    Modifier.fillMaxWidth().padding(vertical = 18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Pill("\u2066${cur.index} / 99\u2069")
+                        if (mem) Pill(tr("Mémorisé ✓","محفوظ ✓","Memorized ✓"), true)
+                    }
+                    Text(
+                        cur.arabic,
+                        style = fonts.headlineLarge.copy(fontSize = 48.sp, lineHeight = 72.sp, textDirection = TextDirection.Rtl),
+                        textAlign = TextAlign.Center,
+                        color = colors.primary
+                    )
+                    Text(
+                        sourceLabel,
+                        style = fonts.bodySmall.copy(textDirection = TextDirection.Rtl),
+                        color = colors.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                    Action(
+                        if (mem) tr("Retirer des mémorisés","إزالة من المحفوظة","Remove from memorized")
+                        else tr("Marquer comme mémorisé","تحديد كمحفوظ","Mark as memorized"),
+                        soft = mem
+                    ) { toggleMemorized(cur.index) }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        TextButton({ cardIdx = (cardIdx - 1).coerceAtLeast(0) }, enabled = cardIdx > 0) {
+                            Text(tr("Précédent","السابق","Previous"))
+                        }
+                        TextButton({
+                            val nextUnmem = allNames.indexOfFirst { it.index !in memorized && it.index > cur.index }
+                                .takeIf { it >= 0 }
+                                ?: allNames.indexOfFirst { it.index !in memorized }
+                                    .takeIf { it >= 0 }
+                            if (nextUnmem != null) cardIdx = nextUnmem
+                        }) {
+                            Text(tr("À apprendre","غير محفوظ","Next unlearned"))
+                        }
+                        TextButton({ cardIdx = (cardIdx + 1).coerceAtMost(allNames.lastIndex) }, enabled = cardIdx < allNames.lastIndex) {
+                            Text(tr("Suivant","التالي","Next"))
                         }
                     }
-                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        } else {
+            OutlinedTextField(
+                query, { query = it }, Modifier.fillMaxWidth(),
+                label = { Text(tr("Rechercher en arabe ou par numéro","ابحث بالعربية أو بالرقم","Search in Arabic or by number")) },
+                singleLine = true
+            )
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                filtered.chunked(3).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { n ->
+                            val mem = n.index in memorized
+                            Surface(
+                                onClick = { selected = n },
+                                modifier = Modifier.weight(1f),
+                                shape = MaterialTheme.shapes.medium,
+                                color = if (mem) colors.primaryContainer else colors.surface,
+                                border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.65f))
+                            ) {
+                                Column(
+                                    Modifier.padding(vertical = 12.dp, horizontal = 6.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        if (mem) "${n.index} ✓" else "${n.index}",
+                                        style = fonts.labelSmall.tnum(),
+                                        color = if (mem) colors.onPrimaryContainer else colors.onSurfaceVariant
+                                    )
+                                    Text(
+                                        n.arabic,
+                                        style = fonts.titleMedium.copy(textDirection = TextDirection.Rtl),
+                                        textAlign = TextAlign.Center,
+                                        color = if (mem) colors.onPrimaryContainer else colors.onSurface
+                                    )
+                                }
+                            }
+                        }
+                        repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
                 }
             }
         }

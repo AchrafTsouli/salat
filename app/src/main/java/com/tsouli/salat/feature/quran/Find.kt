@@ -86,41 +86,32 @@ import androidx.compose.runtime.saveable.rememberSaveable
     Page {
         Panel {
             Text(tr("Récitation (Riwaya)","الرواية","Riwaya"), style=fonts.titleMedium)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = riwaya == "warsh",
-                    onClick = { vm.update(mapOf("riwaya" to "warsh", "voice" to "0")) },
-                    label = { Text(tr("Warsh ʿan Nafiʿ (Maroc)","ورش عن نافع","Warsh (Morocco)")) }
-                )
-                FilterChip(
-                    selected = riwaya == "hafs",
-                    onClick = { vm.update(mapOf("riwaya" to "hafs", "voice" to "3")) },
-                    label = { Text(tr("Hafs ʿan ʿAsim","حفص عن عاصم","Hafs")) }
-                )
-            }
+            SegmentedBar(
+                labels = listOf(tr("Warsh ʿan Nafiʿ","ورش عن نافع","Warsh"), tr("Hafs ʿan ʿAsim","حفص عن عاصم","Hafs")),
+                selectedIndex = if(riwaya == "warsh") 0 else 1,
+                onSelect = { idx ->
+                    val r = if(idx == 0) "warsh" else "hafs"
+                    vm.update(mapOf("riwaya" to r, "voice" to if(r == "warsh") "0" else "3"))
+                }
+            )
             Text(tr("Affichage","طريقة القراءة","Display mode"), style=fonts.titleMedium)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = mushafMode,
-                    onClick = { vm.save("pages", "true") },
-                    label = { Text(tr("Mushaf · par page (604 p.)","المصحف · صفحة بصفحة","Mushaf · page by page")) }
-                )
-                FilterChip(
-                    selected = !mushafMode,
-                    onClick = { vm.save("pages", "false") },
-                    label = { Text(tr("Verset par verset","آية بآية","Verse by verse")) }
-                )
-            }
+            SegmentedBar(
+                labels = listOf(tr("Mushaf · 604 p.","المصحف · 604 ص","Mushaf · 604 p."), tr("Verset par verset","آية بآية","Verse by verse")),
+                selectedIndex = if(mushafMode) 0 else 1,
+                onSelect = { idx -> vm.save("pages", if(idx == 0) "true" else "false") }
+            )
             Toggle(vm,p,"awake",tr("Garder l’écran allumé","إبقاء الشاشة مضاءة","Keep screen on"), default=true)
             if(!mushafMode) {
                 RangeSetting(vm,p,"size",tr("Taille du texte","حجم الخط","Text size"),28,18,54,"sp")
             }
             Text(tr("Papier / thème de lecture","خلفية القراءة","Reading theme"), style=fonts.titleSmall)
-            Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                listOf("auto","light","sepia","night").forEachIndexed{i,id->
-                    FilterChip(p.value("paper","sepia")==id,{vm.save("paper",id)},{Text(tr("Auto/Clair/Sépia/Nuit","تلقائي/فاتح/ورقي/ليلي","Auto/Light/Sepia/Night").split('/')[i])})
-                }
-            }
+            val papers = listOf("light","sepia","night","oled","auto")
+            val paperLabels = listOf(tr("Clair","فاتح","Light"), tr("Sépia","ورقي","Sepia"), tr("Nuit","ليلي","Night"), "OLED", tr("Auto","تلقائي","Auto"))
+            SegmentedBar(
+                labels = paperLabels,
+                selectedIndex = papers.indexOf(p.value("paper","sepia")).coerceAtLeast(0),
+                onSelect = { vm.save("paper", papers[it]) }
+            )
         }
         Source(riwaya)
         val ctx=LocalContext.current

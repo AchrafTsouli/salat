@@ -18,6 +18,8 @@ import androidx.compose.runtime.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.*
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
@@ -55,6 +57,12 @@ object HisnData {
     fun byId(ctx:Context, id:Int):Entry? = entries(ctx).firstOrNull { it.id == id }
     fun byCategory(ctx:Context, category:Int):List<Entry> = entries(ctx).filter { it.category == category }
 }
+
+private fun formatRefs(raw:String):String =
+    raw.lines()
+        .map { it.trim().replace(Regex("^\\^\\d+\\s*"), "• ") }
+        .filter { it.isNotEmpty() }
+        .joinToString("\n")
 
 private fun Context.vibratePulse(ms:Long, amp:Int=VibrationEffect.DEFAULT_AMPLITUDE) {
     runCatching {
@@ -124,8 +132,8 @@ private fun Context.vibratePulse(ms:Long, amp:Int=VibrationEffect.DEFAULT_AMPLIT
                                 if(finished) Icon(Icons.Outlined.CheckCircle,tr("Terminé","مكتمل","Done"),tint=colors.primary)
                             }
                             Text(if(g==27)tr("Matin","الصباح","Morning")else tr("Soir","المساء","Evening"),style=fonts.titleLarge)
-                            LinearProgressIndicator({done.toFloat()/entries.size.coerceAtLeast(1)},Modifier.fillMaxWidth())
-                            Text(if(finished) tr("Terminé","مكتمل","Done")+" · \u2066$done / ${entries.size}\u2069" else "\u2066$done / ${entries.size}\u2069",style=fonts.bodySmall,color=colors.onSurfaceVariant)
+                            LinearProgressIndicator({done.toFloat()/entries.size.coerceAtLeast(1)},Modifier.fillMaxWidth(),trackColor=extras.track)
+                            Text(if(finished) tr("Terminé","مكتمل","Done")+" · \u2066$done / ${entries.size}\u2069" else "\u2066$done / ${entries.size}\u2069",style=fonts.bodySmall.tnum(),color=colors.onSurfaceVariant)
                         }
                     }
                 }
@@ -199,11 +207,11 @@ private fun Context.vibratePulse(ms:Long, amp:Int=VibrationEffect.DEFAULT_AMPLIT
         }
         LazyColumn(Modifier.padding(horizontal=18.dp),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=20.dp)) {
             item {
-                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                    listOf(tr("Tous","الكل","All"),tr("Adhkar","أذكار","Adhkar"),tr("Douas","أدعية","Douas")).forEachIndexed { idx,lbl ->
-                        FilterChip(filter==idx,{filter=idx},{Text(lbl)})
-                    }
-                }
+                SegmentedBar(
+                    labels = listOf(tr("Tous","الكل","All"),tr("Adhkar","أذكار","Adhkar"),tr("Douas","أدعية","Douas")),
+                    selectedIndex = filter,
+                    onSelect = { filter = it }
+                )
             }
             if(filtered.isEmpty()) {
                 item { Notice(tr("Aucun favori dans cette catégorie","لا مفضلات في هذا القسم","No favorites here")) }
@@ -218,24 +226,25 @@ private fun Context.vibratePulse(ms:Long, amp:Int=VibrationEffect.DEFAULT_AMPLIT
                         }
                     }
                     Text(item.text,style=fonts.titleMedium.copy(textDirection=TextDirection.Rtl,lineHeight=34.sp),textAlign=TextAlign.Right,modifier=Modifier.fillMaxWidth())
-                    Text(item.refs,style=fonts.bodySmall.copy(textDirection=TextDirection.Rtl),color=colors.onSurfaceVariant)
+                    Text(formatRefs(item.refs),style=fonts.bodySmall.copy(textDirection=TextDirection.Rtl),color=colors.onSurfaceVariant)
                 }
             }
         }
         return
     }
 
-    // 4.2 Reading Adhkar Screen
+    // 4.2 Reading Adhkar Screen (HorizontalPager swipeable cards)
     val entries=itemsFor(group)
     if(entries.isEmpty()){Notice(tr("Aucun dhikr","لا توجد أذكار","No adhkar"));return}
     val done=entries.count{countOf(group,it)>=it.repeats}
     val allDone=done>=entries.size
-    var index by remember(group){mutableIntStateOf(entries.indexOfFirst{countOf(group,it)<it.repeats}.coerceAtLeast(0))}
+    val initialIndex=remember(group){entries.indexOfFirst{countOf(group,it)<it.repeats}.coerceAtLeast(0)}
+    val pagerState=rememberPagerState(initialPage=initialIndex,pageCount={entries.size})
     var showReview by remember(group){mutableStateOf(false)}
 
     if(allDone && !showReview) {
         Page {
-            LinearProgressIndicator({1f},Modifier.fillMaxWidth())
+            LinearProgressIndicator({1f},Modifier.fillMaxWidth(),trackColor=extras.track)
             Panel {
                 Column(Modifier.fillMaxWidth().padding(vertical=16.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)) {
                     Icon(Icons.Outlined.CheckCircle,null,Modifier.size(54.dp),tint=colors.primary)
@@ -245,12 +254,15 @@ private fun Context.vibratePulse(ms:Long, amp:Int=VibrationEffect.DEFAULT_AMPLIT
                         else -> tr("Série terminée","اكتملت الأذكار","All adhkar complete")
                     },style=fonts.headlineMedium,textAlign=TextAlign.Center)
                     Pill("\u2066${entries.size} / ${entries.size}\u2069")
-                    Action(tr("Relire","مراجعة","Review"),soft=true){ showReview=true; index=0 }
+                    Action(tr("Relire","مراجعة","Review"),soft=true){
+                        showReview=true
+                        scope.launch { pagerState.scrollToPage(0) }
+                    }
                     Action(tr("Réinitialiser aujourd’hui","إعادة الضبط لليوم","Reset today"),soft=true){
                         scope.launch {
                             vm.db.dhikr().resetGroup(date, group)
                             entries.forEach { vm.save("dhikr-$date-$group-${it.id}", "0") }
-                            index=0
+                            pagerState.scrollToPage(0)
                         }
                     }
                 }
@@ -259,76 +271,101 @@ private fun Context.vibratePulse(ms:Long, amp:Int=VibrationEffect.DEFAULT_AMPLIT
         return
     }
 
-    val item=entries[index.coerceIn(0,entries.lastIndex)]
-    val favorite=isFavorite(item.id)
-    val num=countOf(group,item)
-    val itemDone=num>=item.repeats
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=6.dp),
+            verticalAlignment=Alignment.CenterVertically,
+            horizontalArrangement=Arrangement.spacedBy(10.dp)
+        ) {
+            LinearProgressIndicator({done.toFloat()/entries.size.coerceAtLeast(1)},Modifier.weight(1f),trackColor=extras.track)
+            Text("\u2066$done / ${entries.size}\u2069",style=fonts.labelMedium.tnum(),color=colors.onSurfaceVariant)
+        }
 
-    fun increment(){
-        if(num < item.repeats) {
-            val nextVal=(num+1).coerceAtMost(item.repeats)
-            scope.launch {
-                vm.db.dhikr().saveProgress(DhikrProgress(date, group, item.id, nextVal))
+        HorizontalPager(
+            state=pagerState,
+            modifier=Modifier.weight(1f).fillMaxWidth(),
+            contentPadding=PaddingValues(horizontal=18.dp),
+            pageSpacing=12.dp
+        ) { pageIdx ->
+            val item=entries[pageIdx]
+            val favorite=isFavorite(item.id)
+            val num=countOf(group,item)
+            val itemDone=num>=item.repeats
+
+            fun increment(){
+                if(num < item.repeats) {
+                    val nextVal=(num+1).coerceAtMost(item.repeats)
+                    scope.launch {
+                        vm.db.dhikr().saveProgress(DhikrProgress(date, group, item.id, nextVal))
+                    }
+                    ctx.vibratePulse(if(nextVal==item.repeats) 55L else 18L)
+                    if(nextVal==item.repeats && pageIdx < entries.lastIndex) {
+                        scope.launch {
+                            delay(420)
+                            pagerState.animateScrollToPage((pageIdx + 1).coerceAtMost(entries.lastIndex))
+                        }
+                    }
+                }
             }
-            ctx.vibratePulse(if(nextVal==item.repeats) 55L else 18L)
-            if(nextVal==item.repeats && index < entries.lastIndex) {
-                scope.launch {
-                    delay(450)
-                    index=(index+1).coerceAtMost(entries.lastIndex)
+
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical=6.dp),
+                verticalArrangement=Arrangement.spacedBy(12.dp)
+            ) {
+                Panel(Modifier.clickable{increment()}){
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        Pill("\u2066${pageIdx+1} / ${entries.size}\u2069")
+                        if(item.repeats > 1) Pill("\u2066${item.repeats}×\u2069", true)
+                        Spacer(Modifier.weight(1f))
+                        IconButton({toggleFavorite(item.id)}){
+                            Icon(if(favorite)Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder,
+                                tr("Favori","مفضل","Favorite"),
+                                tint=if(favorite)colors.primary else colors.onSurfaceVariant)
+                        }
+                    }
+                    Text(item.text,style=fonts.titleLarge.copy(textDirection=TextDirection.Rtl,lineHeight=42.sp),textAlign=TextAlign.Right,modifier=Modifier.fillMaxWidth())
+                    Box(Modifier.fillMaxWidth().padding(vertical=4.dp),Alignment.Center){
+                        if(itemDone) {
+                            Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                                Box(Modifier.size(160.dp).background(colors.primaryContainer,CircleShape),Alignment.Center) {
+                                    Icon(Icons.Outlined.Check,tr("Dhikr terminé","اكتمل الذكر","Dhikr complete"),Modifier.size(64.dp),tint=colors.onPrimaryContainer)
+                                }
+                                Pill(tr("Dhikr terminé","اكتمل الذكر","Dhikr complete"))
+                            }
+                        } else {
+                            Counter(num,item.repeats){increment()}
+                        }
+                    }
+                    Text(
+                        if(itemDone) tr("Glissez vers la suite ou réinitialisez.","اسحب للتالي أو أعد العدّ.","Swipe to continue or reset.")
+                        else tr("Touchez la carte pour compter · glissez pour parcourir","المس البطاقة للعدّ · اسحب للتنقل","Tap card to count · swipe to browse"),
+                        Modifier.fillMaxWidth(),textAlign=TextAlign.Center,style=fonts.bodySmall,color=colors.onSurfaceVariant
+                    )
+                    Text(formatRefs(item.refs),style=fonts.bodySmall.copy(textDirection=TextDirection.Rtl),color=colors.onSurfaceVariant)
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+                        TextButton({ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(item.url)))}){Text("حصن المسلم · binwahaf.com")}
+                        if(num>0) TextButton({
+                            scope.launch {
+                                vm.db.dhikr().saveProgress(DhikrProgress(date, group, item.id, 0))
+                                vm.save("dhikr-$date-$group-${item.id}", "0")
+                            }
+                        }){Text(tr("Réinitialiser","إعادة","Reset"))}
+                    }
                 }
             }
         }
-    }
 
-    key(item.id){
-        Page {
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                LinearProgressIndicator({done.toFloat()/entries.size.coerceAtLeast(1)},Modifier.weight(1f))
-                Text("\u2066$done / ${entries.size}\u2069",style=fonts.labelMedium,color=colors.onSurfaceVariant)
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=8.dp),
+            horizontalArrangement=Arrangement.SpaceBetween,
+            verticalAlignment=Alignment.CenterVertically
+        ){
+            TextButton({ scope.launch { pagerState.animateScrollToPage((pagerState.currentPage - 1).coerceAtLeast(0)) } }, enabled=pagerState.currentPage>0){
+                Text(tr("Précédent","السابق","Previous"))
             }
-            Panel(Modifier.clickable{increment()}){
-                Row(verticalAlignment=Alignment.CenterVertically) {
-                    Pill("\u2066${index+1} / ${entries.size}\u2069")
-                    Spacer(Modifier.width(8.dp))
-                    Text(item.title,Modifier.weight(1f),style=fonts.bodySmall,color=colors.onSurfaceVariant,maxLines=1)
-                    IconButton({toggleFavorite(item.id)}){
-                        Icon(if(favorite)Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder,
-                            tr("Favori","مفضل","Favorite"),
-                            tint=if(favorite)colors.primary else colors.onSurfaceVariant)
-                    }
-                }
-                Text(item.text,style=fonts.titleLarge.copy(textDirection=TextDirection.Rtl,lineHeight=42.sp),textAlign=TextAlign.Right,modifier=Modifier.fillMaxWidth())
-                Box(Modifier.fillMaxWidth(),Alignment.Center){
-                    if(itemDone) {
-                        Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                            Box(Modifier.size(160.dp).background(colors.primaryContainer,CircleShape),Alignment.Center) {
-                                Icon(Icons.Outlined.Check,tr("Dhikr terminé","اكتمل الذكر","Dhikr complete"),Modifier.size(64.dp),tint=colors.onPrimaryContainer)
-                            }
-                            Pill(tr("Dhikr terminé","اكتمل الذكر","Dhikr complete"))
-                        }
-                    } else {
-                        Counter(num,item.repeats){increment()}
-                    }
-                }
-                Text(
-                    if(itemDone) tr("Passez au suivant ou réinitialisez.","انتقل للتالي أو أعد العدّ.","Continue to next or reset.")
-                    else tr("Touchez la carte pour compter","المس البطاقة للعدّ","Tap the card to count"),
-                    Modifier.fillMaxWidth(),textAlign=TextAlign.Center,style=fonts.bodySmall,color=colors.onSurfaceVariant
-                )
-                Text(item.refs,style=fonts.bodySmall.copy(textDirection=TextDirection.Rtl),color=colors.onSurfaceVariant)
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
-                    TextButton({ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(item.url)))}){Text("حصن المسلم · binwahaf.com")}
-                    if(num>0) TextButton({
-                        scope.launch {
-                            vm.db.dhikr().saveProgress(DhikrProgress(date, group, item.id, 0))
-                            vm.save("dhikr-$date-$group-${item.id}", "0")
-                        }
-                    }){Text(tr("Réinitialiser","إعادة","Reset"))}
-                }
-            }
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
-                TextButton({index--},enabled=index>0){Text(tr("Précédent","السابق","Previous"))}
-                TextButton({index++},enabled=index<entries.lastIndex){Text(tr("Suivant","التالي","Next"))}
+            Text("\u2066${pagerState.currentPage + 1} / ${entries.size}\u2069", style=fonts.labelMedium.tnum(), color=colors.onSurfaceVariant)
+            TextButton({ scope.launch { pagerState.animateScrollToPage((pagerState.currentPage + 1).coerceAtMost(entries.lastIndex)) } }, enabled=pagerState.currentPage<entries.lastIndex){
+                Text(tr("Suivant","التالي","Next"))
             }
         }
     }

@@ -25,17 +25,19 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 
-// 2.6 Prayer Tracking (Weekly Grid: done / group / late / missed)
+// 2.6 Prayer Tracking (Weekly Grid + 1-tap Suivi -> Qada link)
 @Composable fun PrayerTrackingScreen(vm:PreferencesModel, p:Preferences, go:(String)->Unit) {
     val today = LocalDate.now()
     var weekStart by remember { mutableStateOf(today.with(DayOfWeek.MONDAY)) }
     val weekEnd = weekStart.plusDays(6)
     val days = remember(weekStart) { (0L..6L).map { weekStart.plusDays(it) } }
     val logs by remember(weekStart) { vm.db.logs().range(weekStart.toString(), weekEnd.toString()) }.collectAsState(emptyList())
+    val qadaRows by remember { vm.db.qada().allFlow() }.collectAsState(emptyList())
     val logMap = remember(logs) { logs.associateBy { it.date to it.prayer } }
     val locale = Locale.forLanguageTag(Language.current)
     val fmt = remember(locale) { DateTimeFormatter.ofPattern("d MMM", locale) }
     val scope = rememberCoroutineScope()
+    var missedPromptPrayer by remember { mutableStateOf<Int?>(null) }
 
     val validCount = days.sumOf { d -> prayers.count { pr -> logMap[d.toString() to pr]?.status in setOf("done","group","late") } }
     val perfectWeek = validCount == 35
@@ -50,11 +52,17 @@ import androidx.compose.ui.unit.*
     }
 
     Page {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(false, { go("prayerStats") }, { Text(tr("Statistiques","الإحصائيات","Stats")) })
-            FilterChip(false, { go("qada") }, { Text(tr("Rattrapage","القضاء","Qada")) })
-            FilterChip(false, { go("travel") }, { Text(tr("Voyage","السفر","Travel")) })
-        }
+        SegmentedBar(
+            labels = listOf(tr("Suivi","المتابعة","Track"), tr("Stats","الإحصاء","Stats"), tr("Qada","القضاء","Qada"), tr("Voyage","السفر","Travel")),
+            selectedIndex = 0,
+            onSelect = { idx ->
+                when(idx) {
+                    1 -> go("prayerStats")
+                    2 -> go("qada")
+                    3 -> go("travel")
+                }
+            }
+        )
 
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton({ weekStart = weekStart.minusWeeks(1) }) {
@@ -64,10 +72,31 @@ import androidx.compose.ui.unit.*
                 "${weekStart.format(fmt)} – ${weekEnd.format(fmt)}",
                 Modifier.weight(1f),
                 textAlign = TextAlign.Center,
-                style = fonts.titleMedium
+                style = fonts.titleMedium.tnum()
             )
             IconButton({ weekStart = weekStart.plusWeeks(1) }) {
                 Icon(Icons.Outlined.ChevronRight, tr("Semaine suivante","الأسبوع التالي","Next week"))
+            }
+        }
+
+        // Smart Suivi -> Qada quick action when a prayer is marked missed
+        missedPromptPrayer?.let { pr ->
+            Surface(shape = RoundedCornerShape(16.dp), color = extras.warmBg, border = BorderStroke(1.dp, extras.gold.copy(alpha = 0.45f))) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        tr("${name(pr)} manquée : ajouter au Qada ?","فاتت ${name(pr)}: إضافتها للقضاء؟","${name(pr)} missed: add to Qada?"),
+                        Modifier.weight(1f),
+                        style = fonts.bodySmall,
+                        color = extras.warmFg
+                    )
+                    TextButton({
+                        scope.launch {
+                            val cur = qadaRows.firstOrNull { it.prayer == pr }?.count ?: 0
+                            vm.db.qada().save(QadaCounter(pr, cur + 1))
+                            missedPromptPrayer = null
+                        }
+                    }) { Text("+1 Qada", color = extras.warmFg) }
+                }
             }
         }
 
@@ -78,7 +107,6 @@ import androidx.compose.ui.unit.*
         }
 
         Panel {
-            // Header row
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Spacer(Modifier.width(42.dp))
                 prayers.forEach { pr ->
@@ -91,26 +119,25 @@ import androidx.compose.ui.unit.*
                     )
                 }
             }
-            // 7 day rows
             days.forEach { d ->
                 Row(
                     Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(10.dp))
-                        .background(if (d == today) colors.primaryContainer.copy(alpha = 0.35f) else Color.Transparent)
+                        .background(if (d == today) colors.primaryContainer.copy(alpha = 0.4f) else Color.Transparent)
                         .padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.width(42.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(d.dayOfWeek.getDisplayName(TextStyle.SHORT, locale).take(3), style = fonts.labelSmall, color = colors.onSurfaceVariant)
-                        Text(d.dayOfMonth.toString(), style = fonts.titleSmall)
+                        Text(d.dayOfMonth.toString(), style = fonts.titleSmall.tnum())
                     }
                     prayers.forEach { pr ->
                         val entry = logMap[d.toString() to pr]
                         val (icon, tint) = when (entry?.status) {
                             "done" -> Icons.Outlined.Check to colors.primary
                             "group" -> Icons.Outlined.Groups to colors.primary
-                            "late" -> Icons.Outlined.Schedule to colors.onSecondaryContainer
+                            "late" -> Icons.Outlined.Schedule to extras.warmFg
                             "missed" -> Icons.Outlined.Close to colors.error
                             else -> Icons.Outlined.RadioButtonUnchecked to colors.outlineVariant
                         }
@@ -125,6 +152,7 @@ import androidx.compose.ui.unit.*
                                         if (next == null && entry != null) vm.db.logs().remove(entry)
                                         else if (next != null) vm.db.logs().save(PrayerLog(d.toString(), pr, next))
                                     }
+                                    if (next == "missed") missedPromptPrayer = pr
                                 },
                             contentAlignment = Alignment.Center
                         ) {
@@ -135,7 +163,6 @@ import androidx.compose.ui.unit.*
             }
         }
 
-        // Legend
         Panel {
             Text(tr("Touchez une case pour changer l’état :","المس أي خانة لتغيير الحالة:","Tap a cell to cycle status:"), style = fonts.bodySmall, color = colors.onSurfaceVariant)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -148,7 +175,7 @@ import androidx.compose.ui.unit.*
                     Text(tr("Groupe","جماعة","Group"), style = fonts.labelSmall)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Icon(Icons.Outlined.Schedule, null, Modifier.size(16.dp), tint = colors.onSecondaryContainer)
+                    Icon(Icons.Outlined.Schedule, null, Modifier.size(16.dp), tint = extras.warmFg)
                     Text(tr("Retard","متأخرة","Late"), style = fonts.labelSmall)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -160,7 +187,7 @@ import androidx.compose.ui.unit.*
     }
 }
 
-// 2.7 Prayer Statistics
+// 2.7 Prayer Statistics + 30-day Regularity Heatmap
 @Composable fun PrayerStatsScreen(vm:PreferencesModel) {
     val today = LocalDate.now()
     var monthMode by remember { mutableStateOf(false) }
@@ -169,7 +196,6 @@ import androidx.compose.ui.unit.*
 
     val spanDays = if (monthMode) 30 else 7
     val start = today.minusDays((spanDays - 1).toLong())
-    val windowDays = remember(start, spanDays) { (0L until spanDays).map { start.plusDays(it) } }
     val windowLogs = remember(allLogs, start) {
         allLogs.filter { it.date >= start.toString() && it.date <= today.toString() }
     }
@@ -181,7 +207,6 @@ import androidx.compose.ui.unit.*
     val maxPossible = spanDays * 5
     val rate = ((totalCompleted * 100.0) / maxPossible).roundToInt()
 
-    // Compute streak (consecutive days ending today or yesterday with 5/5 non-missed prayers)
     val logsByDate = remember(allLogs) { allLogs.groupBy { it.date } }
     val streak = remember(logsByDate, today) {
         var s = 0
@@ -190,19 +215,24 @@ import androidx.compose.ui.unit.*
         if (todayCount < 5) cursor = today.minusDays(1)
         while (true) {
             val c = logsByDate[cursor.toString()]?.count { it.status != "missed" } ?: 0
-            if (c >= 5) {
-                s++
-                cursor = cursor.minusDays(1)
-            } else break
+            if (c >= 5) { s++; cursor = cursor.minusDays(1) } else break
         }
         s
     }
 
-    Page {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(!monthMode, { monthMode = false }, { Text(tr("Semaine","الأسبوع","Week")) })
-            FilterChip(monthMode, { monthMode = true }, { Text(tr("Mois (30 j)","الشهر (30 ي)","Month (30 d)")) })
+    val last30Counts = remember(logsByDate, today) {
+        (0L..29L).map { i ->
+            val d = today.minusDays(29 - i).toString()
+            logsByDate[d]?.count { it.status != "missed" } ?: 0
         }
+    }
+
+    Page {
+        SegmentedBar(
+            labels = listOf(tr("Semaine (7 j)","الأسبوع (7 ي)","Week (7 d)"), tr("Mois (30 j)","الشهر (30 ي)","Month (30 d)")),
+            selectedIndex = if(monthMode) 1 else 0,
+            onSelect = { monthMode = it == 1 }
+        )
 
         if (allLogs.isEmpty()) {
             Notice(
@@ -214,11 +244,10 @@ import androidx.compose.ui.unit.*
 
         Hero(Sky.ASR) {
             Text(tr("Prières accomplies","صلوات مكتملة","Prayers completed"), style = fonts.labelMedium)
-            Text("\u2066$totalCompleted / $maxPossible\u2069", style = fonts.headlineLarge.copy(fontSize = 38.sp))
+            Text("\u2066$totalCompleted / $maxPossible\u2069", style = fonts.headlineLarge.copy(fontSize = 38.sp).tnum())
             Pill(amount(rate, "%"))
         }
 
-        // Last 7 days bar chart
         val last7 = remember(today) { (0L..6L).map { today.minusDays(6 - it) } }
         Text(tr("7 derniers jours","آخر 7 أيام","Last 7 days"), style = fonts.titleMedium)
         Panel {
@@ -231,7 +260,7 @@ import androidx.compose.ui.unit.*
                     val c = logsByDate[d.toString()]?.count { it.status != "missed" } ?: 0
                     val ratio = (c / 5f).coerceIn(0.08f, 1f)
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("$c/5", style = fonts.labelSmall, color = colors.onSurfaceVariant)
+                        Text("$c/5", style = fonts.labelSmall.tnum(), color = colors.onSurfaceVariant)
                         Box(
                             Modifier
                                 .width(22.dp)
@@ -246,6 +275,12 @@ import androidx.compose.ui.unit.*
                 }
             }
         }
+
+        ActivityHeatmap(
+            title = tr("Régularité · 30 derniers jours","الانتظام · آخر 30 يوماً","Consistency · Last 30 days"),
+            values = last30Counts,
+            maxPerDay = 5
+        )
 
         Panel {
             Item(
@@ -295,7 +330,7 @@ import androidx.compose.ui.unit.*
         } else {
             Hero(Sky.FAJR) {
                 Text(tr("Prières à rattraper","صلوات للقضاء","Make-up prayers"), style = fonts.labelMedium)
-                Text(amount(total), style = fonts.headlineLarge.copy(fontSize = 42.sp))
+                Text(amount(total), style = fonts.headlineLarge.copy(fontSize = 42.sp).tnum())
             }
         }
 
@@ -309,7 +344,7 @@ import androidx.compose.ui.unit.*
                     IconButton({ update(pr, -1) }, enabled = count > 0) {
                         Icon(Icons.Outlined.Remove, tr("Retirer","إنقاص","Decrease"))
                     }
-                    Text(amount(count), Modifier.widthIn(min = 32.dp), textAlign = TextAlign.Center, style = fonts.titleMedium, color = colors.primary)
+                    Text(amount(count), Modifier.widthIn(min = 32.dp), textAlign = TextAlign.Center, style = fonts.titleMedium.tnum(), color = colors.primary)
                     IconButton({ update(pr, +1) }) {
                         Icon(Icons.Outlined.Add, tr("Ajouter","زيادة","Increase"))
                     }
@@ -334,7 +369,7 @@ import androidx.compose.ui.unit.*
     Page {
         Hero(Sky.DOHR) {
             Icon(Icons.Outlined.Flight, null, Modifier.size(34.dp))
-            Text(amount(distanceKm.roundToInt(), "km", "كم"), style = fonts.headlineLarge.copy(fontSize = 38.sp))
+            Text(amount(distanceKm.roundToInt(), "km", "كم"), style = fonts.headlineLarge.copy(fontSize = 38.sp).tnum())
             Text(
                 tr("Depuis ","من ","From ") + (if (Language.current == "ar") homePlace.arabic else homePlace.name),
                 style = fonts.bodyMedium
