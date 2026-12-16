@@ -132,13 +132,7 @@ class VerseWidget : GlanceAppWidget() {
 }
 
 private fun loadVerseForWidget(ctx: Context, verseId: Int): Pair<String, String> {
-    val f = File(ctx.noBackupFilesDir, "tanzil-1.sqlite")
-    if (!f.exists()) {
-        val tmp = File(f.parent, "tanzil.tmp")
-        ctx.assets.open("quran.sqlite").use { src -> tmp.outputStream().use { src.copyTo(it) } }
-        tmp.renameTo(f)
-    }
-    return SQLiteDatabase.openDatabase(f.path, null, SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS).use { db ->
+    return ctx.openAssetDb("quran.sqlite", HAFS_DB).use { db ->
         db.rawQuery("SELECT s, n, text FROM ayah WHERE id = ?", arrayOf(verseId.toString())).use { c ->
             if (c.moveToFirst()) "${c.getInt(0)}:${c.getInt(1)}" to c.getString(2) else "1:1" to ""
         }

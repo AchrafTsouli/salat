@@ -30,18 +30,29 @@ fun plain(text:String):String = buildString(text.length) {
     }
 }.trim()
 
-@Singleton class Book @Inject constructor(@ApplicationContext private val context:Context) {
-    private fun copyAndOpen(assetName:String, fileName:String):SQLiteDatabase {
-        val f=File(context.noBackupFilesDir, fileName)
-        if(!f.exists()){
-            val tmp=File(f.parent,"$fileName.tmp")
-            context.assets.open(assetName).use{src->tmp.outputStream().use{src.copyTo(it)}}
-            check(tmp.renameTo(f))
-        }
-        return SQLiteDatabase.openDatabase(f.path,null,SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS)
-    }
+/** Quran database file names, shared by the reader and the verse widget. */
+const val HAFS_DB = "tanzil-1.sqlite"
 
-    private val hafsDb by lazy { copyAndOpen("quran.sqlite", "tanzil-1.sqlite") }
+/**
+ * Copies a bundled read-only database out of the assets once, then opens it. The copy goes to a
+ * temporary file of its own, so the app and a widget copying at the same time cannot mix bytes.
+ */
+fun Context.openAssetDb(assetName:String, fileName:String):SQLiteDatabase {
+    val f=File(noBackupFilesDir, fileName)
+    if(!f.exists()){
+        val tmp=File.createTempFile(fileName, ".tmp", noBackupFilesDir)
+        try {
+            assets.open(assetName).use{src->tmp.outputStream().use{src.copyTo(it)}}
+            check(tmp.renameTo(f))
+        } finally { tmp.delete() }
+    }
+    return SQLiteDatabase.openDatabase(f.path,null,SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS)
+}
+
+@Singleton class Book @Inject constructor(@ApplicationContext private val context:Context) {
+    private fun copyAndOpen(assetName:String, fileName:String) = context.openAssetDb(assetName, fileName)
+
+    private val hafsDb by lazy { copyAndOpen("quran.sqlite", HAFS_DB) }
     private val hafsPagesDb by lazy { copyAndOpen("hafs_pages.sqlite", "hafs-pages-1.sqlite") }
     private val warshDb by lazy { copyAndOpen("warsh.sqlite", "warsh-2.sqlite") }
     private val tafsirDb by lazy { copyAndOpen("tafsir_muyassar.sqlite", "muyassar-1.sqlite") }
