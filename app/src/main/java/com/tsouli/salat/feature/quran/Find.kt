@@ -105,6 +105,12 @@ import kotlinx.coroutines.*
                 selectedIndex = if (mushafMode) 0 else 1,
                 onSelect = { idx -> vm.save("pages", if (idx == 0) "true" else "false") }
             )
+            Text("نوع الأرقام في المصحف", style = fonts.titleSmall)
+            SegmentedBar(
+                labels = listOf("123 (876)", "١٢٣ (٨٧٦)"),
+                selectedIndex = if (p.useWesternDigits()) 0 else 1,
+                onSelect = { idx -> vm.save("numerals", if (idx == 0) "western" else "arabic") }
+            )
             Toggle(vm, p, "awake", "إبقاء الشاشة مضاءة", default = true)
             if (!mushafMode) {
                 RangeSetting(vm, p, "size", "حجم الخط", 28, 18, 54, "نقطة")

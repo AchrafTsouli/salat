@@ -14,8 +14,8 @@ data class HSection(val book:Int, val id:Int, val title:String, val first:Int, v
 data class Hadith(val id:Int, val book:Int, val num:String, val ref:String, val section:Int, val text:String, val grade:String)
 
 data class Evidence(val quran:String?, val hadith:String?, val keyword:String?)
-data class GuideStep(val fr:String, val ar:String, val en:String, val evidence:List<Evidence>)
-data class Guide(val id:String, val fr:String, val ar:String, val en:String, val steps:List<GuideStep>)
+data class GuideStep(val fr:String, val ar:String, val en:String, val evidence:List<Evidence>, val pose:String? = null)
+data class Guide(val id:String, val fr:String, val ar:String, val en:String, val steps:List<GuideStep>, val category:String = "faraid", val icon:String = "mosque")
 
 /**
  * Read-only Islamic library bundled in assets:
@@ -75,14 +75,23 @@ data class Guide(val id:String, val fr:String, val ar:String, val en:String, val
         List(arr.length()) { i ->
             val g = arr.getJSONObject(i)
             val steps = g.getJSONArray("steps")
-            Guide(g.getString("id"), g.getString("fr"), g.getString("ar"), g.getString("en"), List(steps.length()) { j ->
-                val s = steps.getJSONObject(j)
-                val ev = s.getJSONArray("ev")
-                GuideStep(s.getString("fr"), s.getString("ar"), s.getString("en"), List(ev.length()) { k ->
-                    val e = ev.getJSONObject(k)
-                    Evidence(e.optString("q").ifEmpty { null }, e.optString("h").ifEmpty { null }, e.optString("k").ifEmpty { null })
-                })
-            })
+            Guide(
+                g.getString("id"), g.getString("fr"), g.getString("ar"), g.getString("en"),
+                List(steps.length()) { j ->
+                    val s = steps.getJSONObject(j)
+                    val ev = s.getJSONArray("ev")
+                    GuideStep(
+                        s.getString("fr"), s.getString("ar"), s.getString("en"),
+                        List(ev.length()) { k ->
+                            val e = ev.getJSONObject(k)
+                            Evidence(e.optString("q").ifEmpty { null }, e.optString("h").ifEmpty { null }, e.optString("k").ifEmpty { null })
+                        },
+                        s.optString("pose").ifEmpty { null }
+                    )
+                },
+                g.optString("category", "faraid"),
+                g.optString("icon", "mosque")
+            )
         }
     }
     val guideNote:Triple<String,String,String> by lazy {

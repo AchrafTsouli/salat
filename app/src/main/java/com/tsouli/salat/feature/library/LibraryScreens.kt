@@ -144,13 +144,56 @@ private val listPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, 
     }
 }
 
+private fun guideIcon(key: String) = when (key) {
+    "water" -> Icons.Outlined.WaterDrop
+    "terrain" -> Icons.Outlined.Landscape
+    "shower" -> Icons.Outlined.Shower
+    "prayer" -> Icons.Outlined.SelfImprovement
+    "undo" -> Icons.Outlined.Replay
+    "travel" -> Icons.Outlined.FlightTakeoff
+    "janaza" -> Icons.Outlined.VolunteerActivism
+    "eid", "star" -> Icons.Outlined.AutoAwesome
+    "rain" -> Icons.Outlined.Water
+    "eclipse", "night", "moon" -> Icons.Outlined.NightsStay
+    "sun" -> Icons.Outlined.WbSunny
+    "compass" -> Icons.Outlined.Explore
+    "zakat" -> Icons.Outlined.Calculate
+    "fasting" -> Icons.Outlined.DarkMode
+    "kaaba" -> Icons.Outlined.Public
+    "bell" -> Icons.Outlined.NotificationsActive
+    "heart" -> Icons.Outlined.FavoriteBorder
+    else -> Icons.Outlined.Mosque
+}
+
 @Composable fun GuidesScreen(vm: PreferencesModel, go: (String) -> Unit) {
-    val note = vm.library.guideNote
+    val categories = listOf(
+        "all" to "الكل",
+        "tahara" to "الطهارة",
+        "faraid" to "الصلوات",
+        "sunan" to "السنن والنوافل",
+        "pillars" to "المناسك والأركان",
+        "adab" to "الآداب والعبادات"
+    )
+    var selectedCat by remember { mutableStateOf("all") }
+    val guides = vm.library.guides
+    val filtered = remember(selectedCat, guides) {
+        if (selectedCat == "all") guides else guides.filter { it.category == selectedCat }
+    }
     Page {
-        Notice(note.second)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            categories.forEach { (id, label) ->
+                FilterChip(
+                    selected = selectedCat == id,
+                    onClick = { selectedCat = id },
+                    label = { Text(label) }
+                )
+            }
+        }
         Panel {
-            vm.library.guides.forEach { g ->
-                Item(Icons.Outlined.Mosque, g.ar, amount(g.steps.size, "خطوة"), click = { go("guide_${g.id}") })
+            filtered.forEach { g ->
+                val hasIllustrations = g.steps.any { it.pose != null }
+                val subtitle = amount(g.steps.size, "خطوة") + if (hasIllustrations) " · رسوم توضيحية" else ""
+                Item(guideIcon(g.icon), g.ar, subtitle, click = { go("guide_${g.id}") })
             }
         }
     }
@@ -160,7 +203,12 @@ private val listPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, 
     val g = vm.library.guides.find { it.id == id } ?: return Notice("الدليل غير موجود")
     val hafs by produceState<List<Verse>>(emptyList()) { value = withContext(Dispatchers.IO) { vm.book.versesAll("hafs") } }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = listPadding, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { Text(g.ar, style = fonts.headlineMedium) }
+        item {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(g.ar, Modifier.weight(1f), style = fonts.headlineMedium)
+                InfoButton("مصادر الدليل", vm.library.guideNote.second)
+            }
+        }
         itemsIndexed(g.steps) { i, step ->
             var open by remember { mutableStateOf(false) }
             Panel(Modifier.clickable { open = !open }) {
@@ -174,6 +222,7 @@ private val listPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, 
                         )
                     }
                 }
+                step.pose?.let { GuidePoseIllustration(it) }
                 if (open) step.evidence.forEach { e ->
                     HorizontalDivider()
                     e.quran?.let { q ->

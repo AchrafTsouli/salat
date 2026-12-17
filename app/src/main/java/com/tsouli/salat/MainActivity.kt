@@ -16,7 +16,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.*
+import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.*
 import com.tsouli.salat.core.database.*
@@ -105,12 +107,22 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private data class DrawerEntry(val route: String, val icon: ImageVector, val label: String)
+
 @Composable fun SalatRoot(vm: PreferencesModel, pendingRoute: MutableState<String?> = remember { mutableStateOf(null) }) {
     val nav = rememberNavController()
     val preferences by vm.preferences.collectAsStateWithLifecycle()
     val p = preferences ?: return
+    val topRoutes = listOf("home", "prayer", "quran", "adhkar")
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+    val openDrawer: () -> Unit = { scope.launch { drawerState.open() } }
     val go: (String) -> Unit = { route ->
-        nav.navigate(if (route in listOf("home", "prayer", "quran", "adhkar", "more")) route else "screen/$route")
+        if (route in topRoutes) {
+            nav.navigate(route) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+        } else {
+            nav.navigate("screen/$route") { launchSingleTop = true }
+        }
     }
     LaunchedEffect(pendingRoute.value) {
         val r = pendingRoute.value ?: return@LaunchedEffect
@@ -118,222 +130,274 @@ class MainActivity : ComponentActivity() {
         if (r.matches(Regex("[A-Za-z0-9_-]+"))) go(r)
     }
     val current by nav.currentBackStackEntryAsState()
-    val tabs = listOf("home", "prayer", "quran", "adhkar", "more")
-    val labels = listOf("الرئيسية", "الصلاة", "القرآن", "الأذكار", "المزيد")
-    val icons = listOf(Icons.Outlined.Home, Icons.Outlined.WbSunny, Icons.AutoMirrored.Outlined.MenuBook, Icons.Outlined.NightsStay, Icons.Outlined.GridView)
+    val currentRoute = current?.destination?.route
+    val currentScreenArg = current?.arguments?.getString("page") ?: ""
+    val isFullReader = currentRoute == "screen/{page}" && (currentScreenArg.startsWith("read") || currentScreenArg.startsWith("page"))
+    val activeKey = if (currentRoute == "screen/{page}") currentScreenArg else currentRoute.orEmpty()
     val audioState by Audio.state.collectAsState()
     val ctx = androidx.compose.ui.platform.LocalContext.current
 
-    Scaffold(bottomBar = {
-        if (current?.destination?.route in tabs) Column {
-            if (audioState.id != 0) {
-                val riwaya = p.riwaya()
-                val ref = "${audioState.surah}:${audioState.ayah}"
-                MiniPlayer(
-                    label = ref,
-                    artist = voices.getOrElse(audioState.voice) { voices.first() }.ar,
-                    playing = audioState.playing,
-                    toggle = { Audio.command(ctx, "toggle", riwaya = riwaya) },
-                    next = { Audio.command(ctx, "next", riwaya = riwaya) },
-                    close = { Audio.command(ctx, "close", riwaya = riwaya) },
-                    open = { go("audio") }
-                )
-            }
-            HorizontalDivider(thickness = 0.8.dp, color = colors.outlineVariant.copy(alpha = 0.7f))
-            NavigationBar(containerColor = colors.surface, tonalElevation = 0.dp) {
-                tabs.forEachIndexed { i, route ->
-                    NavigationBarItem(
-                        current?.destination?.route == route,
-                        { nav.navigate(route) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true } },
-                        { Icon(icons[i], null) },
-                        label = { Text(labels[i], style = fonts.labelSmall, maxLines = 1) },
-                        colors = NavigationBarItemDefaults.colors(
-                            indicatorColor = colors.primaryContainer,
-                            selectedIconColor = colors.onPrimaryContainer,
-                            selectedTextColor = colors.primary
-                        )
-                    )
-                }
-            }
-        }
-    }) { padding ->
-        NavHost(
-            navController = nav,
-            startDestination = "home",
-            modifier = Modifier.padding(padding),
-            enterTransition = { fadeIn(tween(180)) + slideInHorizontally(tween(200)) { -it / 14 } },
-            exitTransition = { fadeOut(tween(140)) },
-            popEnterTransition = { fadeIn(tween(180)) + slideInHorizontally(tween(200)) { it / 14 } },
-            popExitTransition = { fadeOut(tween(140)) + slideOutHorizontally(tween(180)) { -it / 14 } }
-        ) {
-            tabs.forEachIndexed { i, route ->
-                composable(route) {
-                    Column {
-                        if (i != 0) Toolbar(labels[i])
-                        when (i) {
-                            0 -> Home(vm, p, go)
-                            1 -> Days(vm, p, go)
-                            2 -> Index(vm, p, go)
-                            3 -> Adhkar(vm, p, go)
-                            4 -> Page {
-                                val tiles = listOf(
-                                    Triple("qibla", Icons.Outlined.Explore, "القبلة"),
-                                    Triple("calendar", Icons.Outlined.CalendarMonth, "التقويم"),
-                                    Triple("ramadan", Icons.Outlined.NightsStay, "رمضان"),
-                                    Triple("mosques", Icons.Outlined.LocationOn, "المساجد"),
-                                    Triple("zakat", Icons.Outlined.Calculate, "الزكاة"),
-                                    Triple("names99", Icons.Outlined.AutoAwesome, "أسماء الله الحسنى"),
-                                    Triple("library", Icons.Outlined.LocalLibrary, "الحديث والكتب"),
-                                    Triple("guides", Icons.Outlined.Mosque, "الأحكام والعبادات")
-                                )
-                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    tiles.chunked(2).forEach { pair ->
-                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                            pair.forEach { (r, icon, title) ->
-                                                Panel(Modifier.weight(1f).clickable { go(r) }) {
-                                                    Icon(icon, null, tint = colors.primary)
-                                                    Text(title, style = fonts.titleMedium)
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                                Panel {
-                                    Item(Icons.Outlined.Fingerprint, "التسبيح", click = { go("tasbih") })
-                                    Item(Icons.Outlined.Settings, "الإعدادات", click = { go("settings") })
-                                    Item(Icons.Outlined.CloudDone, "النسخ الاحتياطي", click = { go("backup") })
-                                    Item(Icons.Outlined.Info, "حول التطبيق", click = { go("about") })
-                                }
+    val drawerSections = listOf(
+        "الأساسية" to listOf(
+            DrawerEntry("home", Icons.Outlined.Home, "الرئيسية"),
+            DrawerEntry("prayer", Icons.Outlined.WbSunny, "مواقيت الصلاة"),
+            DrawerEntry("quran", Icons.AutoMirrored.Outlined.MenuBook, "القرآن الكريم"),
+            DrawerEntry("adhkar", Icons.Outlined.NightsStay, "الأذكار"),
+            DrawerEntry("tasbih", Icons.Outlined.Fingerprint, "التسبيح"),
+        ),
+        "العبادات والعلم" to listOf(
+            DrawerEntry("guides", Icons.Outlined.Mosque, "الأحكام والعبادات"),
+            DrawerEntry("library", Icons.Outlined.LocalLibrary, "الحديث والكتب"),
+            DrawerEntry("names99", Icons.Outlined.AutoAwesome, "أسماء الله الحسنى"),
+            DrawerEntry("qibla", Icons.Outlined.Explore, "القبلة"),
+        ),
+        "التقويم والأدوات" to listOf(
+            DrawerEntry("ramadan", Icons.Outlined.DarkMode, "رمضان"),
+            DrawerEntry("calendar", Icons.Outlined.CalendarMonth, "التقويم الهجري"),
+            DrawerEntry("mosques", Icons.Outlined.LocationOn, "المساجد القريبة"),
+            DrawerEntry("zakat", Icons.Outlined.Calculate, "الزكاة"),
+        ),
+        "التطبيق" to listOf(
+            DrawerEntry("settings", Icons.Outlined.Settings, "الإعدادات"),
+            DrawerEntry("backup", Icons.Outlined.CloudDone, "النسخ الاحتياطي"),
+            DrawerEntry("status", Icons.Outlined.Shield, "حالة النظام"),
+            DrawerEntry("about", Icons.Outlined.Info, "حول التطبيق"),
+        )
+    )
+
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        gesturesEnabled = !isFullReader,
+        drawerContent = {
+            ModalDrawerSheet(
+                modifier = Modifier.widthIn(max = 304.dp),
+                drawerContainerColor = colors.surface
+            ) {
+                val place = remember(p) { p.schedule().place }
+                Column(Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(bottom = 18.dp)) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .background(Brush.horizontalGradient(listOf(Color(0xff0b3d37), Color(0xff145c52))))
+                            .statusBarsPadding()
+                            .padding(horizontal = 20.dp, vertical = 18.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Icon(Icons.Outlined.Mosque, null, tint = Color.White, modifier = Modifier.size(28.dp))
+                                Text("صلاة", style = fonts.headlineMedium, color = Color.White)
                             }
-                            else -> Notice(labels[i], "قيد الإعداد")
+                            Text(place.arabic, style = fonts.bodySmall, color = Color.White.copy(alpha = 0.85f))
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    drawerSections.forEachIndexed { idx, (sectionTitle, items) ->
+                        if (idx > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), color = colors.outlineVariant.copy(alpha = 0.5f))
+                        Text(
+                            sectionTitle,
+                            Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                            style = fonts.labelSmall,
+                            color = colors.primary
+                        )
+                        items.forEach { entry ->
+                            val selected = activeKey == entry.route
+                            NavigationDrawerItem(
+                                label = { Text(entry.label, style = fonts.bodyMedium) },
+                                icon = { Icon(entry.icon, null, Modifier.size(20.dp)) },
+                                selected = selected,
+                                onClick = {
+                                    scope.launch { drawerState.close() }
+                                    if (!selected) go(entry.route)
+                                },
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 1.dp).height(46.dp),
+                                colors = NavigationDrawerItemDefaults.colors(
+                                    selectedContainerColor = colors.primaryContainer,
+                                    selectedIconColor = colors.onPrimaryContainer,
+                                    selectedTextColor = colors.onPrimaryContainer
+                                )
+                            )
                         }
                     }
                 }
             }
-            composable("screen/{page}") { entry ->
-                val page = entry.arguments?.getString("page") ?: ""
-                val label = when {
-                    page.startsWith("detail") -> name(page.last().digitToInt())
-                    page == "dhikr-1" -> "المفضلة"
-                    page == "dhikr27" -> "أذكار الصباح"
-                    page == "dhikr-2" -> "أذكار المساء"
-                    page.startsWith("dhikr") -> "الأذكار"
-                    page == "tasbih" -> "التسبيح"
-                    page == "tasbihHistory" -> "التسلسلات والسجل"
-                    page == "calendar" -> "التقويم"
-                    page.startsWith("dayDetail") -> "تفاصيل اليوم"
-                    page == "events" -> "المناسبات"
-                    page == "converter" -> "تحويل التاريخ"
-                    page == "ramadan" -> "رمضان"
-                    page == "fasting" -> "صيامي"
-                    page == "prayerTracking" -> "متابعة الصلوات"
-                    page == "prayerStats" -> "الإحصائيات"
-                    page == "qada" -> "قضاء الصلاة"
-                    page == "travel" -> "وضع السفر"
-                    page == "khatm" -> "خطة الختم"
-                    page == "hifz" -> "الحفظ والمراجعة"
-                    page == "mosques" -> "مساجد قريبة"
-                    page == "zakat" -> "الزكاة"
-                    page == "names99" -> "أسماء الله الحسنى"
-                    page == "reminders" -> "التذكيرات"
-                    page == "appearance" -> "المظهر"
-                    page == "backup" -> "النسخ الاحتياطي"
-                    page == "about" -> "حول التطبيق"
-                    page == "audio" -> "الاستماع"
-                    page == "voices" -> "القراء"
-                    page == "downloads" -> "التنزيلات"
-                    page.startsWith("repeat") -> "التكرار"
-                    page == "marks" -> "العلامات"
-                    page == "search" -> "بحث"
-                    page == "goto" -> "انتقال إلى"
-                    page.startsWith("read") -> "القراءة"
-                    page == "settings" -> "الإعدادات"
-                    page == "silence" -> "الوضع الصامت"
-                    page.startsWith("sound") -> "صوت الأذان"
-                    page.startsWith("gopray") -> "قم إلى الصلاة"
-                    page == "checkpoints" -> "نقاط المتابعة"
-                    page == "library" || page.startsWith("hbook") || page.startsWith("hsec") -> "الحديث والكتب"
-                    page == "hsearch" -> "البحث في الحديث"
-                    page == "hfav" -> "المفضلة"
-                    page == "guides" || page.startsWith("guide_") -> "الأحكام والعبادات"
-                    page.startsWith("tbook") || page.startsWith("tchap") -> "الكتب"
-                    page == "groups" -> "مجموعات السور"
-                    page == "status" -> "حالة النظام"
-                    page == "qibla" -> "القبلة"
-                    page == "calibrate" -> "المعايرة"
-                    page == "place" -> "الموقع والحساب"
-                    page == "week" || page == "month" -> "المواقيت"
-                    else -> "المزيد"
+        }
+    ) {
+        Scaffold(bottomBar = {
+            if (!isFullReader && audioState.id != 0) {
+                val riwaya = p.riwaya()
+                val ref = "${audioState.surah}:${audioState.ayah}"
+                Box(Modifier.navigationBarsPadding()) {
+                    MiniPlayer(
+                        label = ref,
+                        artist = voices.getOrElse(audioState.voice) { voices.first() }.ar,
+                        playing = audioState.playing,
+                        toggle = { Audio.command(ctx, "toggle", riwaya = riwaya) },
+                        next = { Audio.command(ctx, "next", riwaya = riwaya) },
+                        close = { Audio.command(ctx, "close", riwaya = riwaya) },
+                        open = { go("audio") }
+                    )
                 }
-                val isFullReader = page.startsWith("read") || page.startsWith("page")
-                Column {
-                    if (!isFullReader) Toolbar(label, { nav.popBackStack() })
-                    when {
-                        page == "week" || page == "month" -> Timetable(p, page == "week")
-                        page.startsWith("dhikr") -> Adhkar(vm, p, go, page.drop(5).toInt())
-                        page == "tasbih" -> TasbihScreen(vm, p, go)
-                        page == "tasbihHistory" -> TasbihHistory(vm, p)
-                        page == "calendar" -> CalendarScreen(vm, p, go)
-                        page.startsWith("dayDetail") -> DayDetailScreen(vm, p, page.removePrefix("dayDetail").removePrefix("-").removePrefix("/"))
-                        page == "events" -> EventsScreen(p, go)
-                        page == "converter" -> ConverterScreen(p, go)
-                        page == "ramadan" -> RamadanScreen(vm, p, go)
-                        page == "fasting" -> FastingTrackerScreen(vm, p)
-                        page == "prayerTracking" -> PrayerTrackingScreen(vm, p, go)
-                        page == "prayerStats" -> PrayerStatsScreen(vm)
-                        page == "qada" -> QadaScreen(vm)
-                        page == "travel" -> TravelModeScreen(vm, p)
-                        page == "khatm" -> KhatmScreen(vm, p, go)
-                        page == "hifz" -> HifzScreen(vm, p)
-                        page == "mosques" -> MosquesScreen(p, go)
-                        page == "zakat" -> ZakatScreen(vm, p)
-                        page == "names99" -> Names99Screen(vm, p)
-                        page == "reminders" -> RemindersScreen(vm, p, go)
-                        page == "appearance" -> AppearanceScreen(vm, p)
-                        page == "backup" -> BackupScreen(vm, p)
-                        page == "about" -> AboutScreen()
-                        page == "audio" -> PlayerControls(vm, p, go)
-                        page == "voices" -> Voices(vm, p)
-                        page == "downloads" -> Downloads(vm, p)
-                        page.startsWith("repeat") -> Repeat(vm, p, page.drop(6).toInt(), go)
-                        page == "readerSettings" -> ReaderSettings(vm, p)
-                        page.startsWith("page") -> Reading(vm, p, 1, go, initialPageOverride = page.drop(4).toIntOrNull() ?: 1, onBack = { nav.popBackStack() })
-                        page.startsWith("read") -> Reading(vm, p, page.drop(4).toIntOrNull() ?: 1, go, onBack = { nav.popBackStack() })
-                        page == "marks" || page == "search" -> SearchBook(vm, p, page == "marks", go)
-                        page == "goto" -> Jump(vm, p, go)
-                        page == "silence" -> SilentMode(vm, p)
-                        page.startsWith("sound") -> Sound(vm, p, page.last().digitToInt())
-                        page == "checkpoints" -> CheckpointsScreen(vm, p, go)
-                        page == "library" -> com.tsouli.salat.feature.library.LibraryHome(vm, p, go)
-                        page == "hsearch" -> com.tsouli.salat.feature.library.HadithSearchScreen(vm, p)
-                        page == "hfav" -> com.tsouli.salat.feature.library.HadithFavouritesScreen(vm, p)
-                        page.startsWith("hbook") -> com.tsouli.salat.feature.library.HadithBookScreen(vm, p, page.drop(5).toIntOrNull() ?: 1, go)
-                        page.startsWith("hsec") -> page.drop(4).split('_').let { com.tsouli.salat.feature.library.HadithListScreen(vm, p, it[0].toIntOrNull() ?: 1, it.getOrNull(1)?.toIntOrNull() ?: -1) }
-                        page == "guides" -> com.tsouli.salat.feature.library.GuidesScreen(vm, go)
-                        page.startsWith("guide_") -> com.tsouli.salat.feature.library.GuideScreen(vm, p, page.removePrefix("guide_"))
-                        page.startsWith("tbook") -> com.tsouli.salat.feature.library.TextBookScreen(vm, page.drop(5).toIntOrNull() ?: 1, go)
-                        page.startsWith("tchap") -> page.drop(5).split('_').let { com.tsouli.salat.feature.library.TextChapterScreen(vm, p, it[0].toIntOrNull() ?: 1, it.getOrNull(1)?.toIntOrNull() ?: 1, go) }
-                        page == "groups" -> GroupsScreen(vm, p, go)
-                        page.startsWith("gopray") -> GoPrayScreen(vm, p, page.drop(6).toIntOrNull() ?: 0) { nav.popBackStack() }
-                        page == "status" -> Permissions(go)
-                        page == "qibla" -> Compass(p, go)
-                        page == "calibrate" -> Calibration()
-                        page == "place" -> PlaceOptions(vm, p)
-                        page.startsWith("detail") -> Detail(vm, p, page.last().digitToInt(), go)
-                        page == "samples" -> Page { Samples(vm) }
-                        page == "settings" -> Page {
-                            AlertSettings(vm, p, go)
-                            Panel {
-                                Item(Icons.Outlined.LocationOn, "الموقع والحساب", click = { go("place") })
-                                Item(Icons.Outlined.NotificationsActive, "التذكيرات", click = { go("reminders") })
-                                Item(Icons.AutoMirrored.Outlined.MenuBook, "إعدادات قراءة القرآن", click = { go("readerSettings") })
-                                Item(Icons.Outlined.Palette, "المظهر", click = { go("appearance") })
-                                Item(Icons.Outlined.CloudDone, "النسخ الاحتياطي والاستعادة", click = { go("backup") })
-                                Item(Icons.Outlined.Shield, "حالة النظام", click = { go("status") })
-                                Item(Icons.Outlined.Info, "حول التطبيق والتراخيص", click = { go("about") })
+            }
+        }) { padding ->
+            NavHost(
+                navController = nav,
+                startDestination = "home",
+                modifier = if (isFullReader) Modifier.fillMaxSize() else Modifier.padding(padding),
+                enterTransition = { fadeIn(tween(180)) + slideInHorizontally(tween(200)) { -it / 14 } },
+                exitTransition = { fadeOut(tween(140)) },
+                popEnterTransition = { fadeIn(tween(180)) + slideInHorizontally(tween(200)) { it / 14 } },
+                popExitTransition = { fadeOut(tween(140)) + slideOutHorizontally(tween(180)) { -it / 14 } }
+            ) {
+                val topLabels = listOf("الرئيسية", "الصلاة", "القرآن", "الأذكار")
+                topRoutes.forEachIndexed { i, route ->
+                    composable(route) {
+                        Column(Modifier.statusBarsPadding()) {
+                            if (i != 0) Toolbar(topLabels[i], menu = openDrawer)
+                            when (i) {
+                                0 -> Home(vm, p, go, onMenu = openDrawer)
+                                1 -> Days(vm, p, go)
+                                2 -> Index(vm, p, go)
+                                3 -> Adhkar(vm, p, go)
                             }
                         }
-                        else -> Notice("قيد الإعداد")
+                    }
+                }
+                composable("screen/{page}") { entry ->
+                    val page = entry.arguments?.getString("page") ?: ""
+                    val label = when {
+                        page.startsWith("detail") -> name(page.last().digitToInt())
+                        page == "dhikr-1" -> "المفضلة"
+                        page == "dhikr27" -> "أذكار الصباح"
+                        page == "dhikr-2" -> "أذكار المساء"
+                        page.startsWith("dhikr") -> "الأذكار"
+                        page == "tasbih" -> "التسبيح"
+                        page == "tasbihHistory" -> "التسلسلات والسجل"
+                        page == "calendar" -> "التقويم"
+                        page.startsWith("dayDetail") -> "تفاصيل اليوم"
+                        page == "events" -> "المناسبات"
+                        page == "converter" -> "تحويل التاريخ"
+                        page == "ramadan" -> "رمضان"
+                        page == "fasting" -> "صيامي"
+                        page == "prayerTracking" -> "متابعة الصلوات"
+                        page == "prayerStats" -> "الإحصائيات"
+                        page == "qada" -> "قضاء الصلاة"
+                        page == "travel" -> "وضع السفر"
+                        page == "khatm" -> "خطة الختم"
+                        page == "hifz" -> "الحفظ والمراجعة"
+                        page == "mosques" -> "مساجد قريبة"
+                        page == "zakat" -> "الزكاة"
+                        page == "names99" -> "أسماء الله الحسنى"
+                        page == "reminders" -> "التذكيرات"
+                        page == "appearance" -> "المظهر"
+                        page == "backup" -> "النسخ الاحتياطي"
+                        page == "about" -> "حول التطبيق"
+                        page == "audio" -> "الاستماع"
+                        page == "voices" -> "القراء"
+                        page == "downloads" -> "التنزيلات"
+                        page.startsWith("repeat") -> "التكرار"
+                        page == "marks" -> "العلامات"
+                        page == "search" -> "بحث"
+                        page == "goto" -> "انتقال إلى"
+                        page.startsWith("read") -> "القراءة"
+                        page == "settings" -> "الإعدادات"
+                        page == "silence" -> "الوضع الصامت"
+                        page.startsWith("sound") -> "صوت الأذان"
+                        page.startsWith("gopray") -> "قم إلى الصلاة"
+                        page == "checkpoints" -> "نقاط المتابعة"
+                        page == "library" || page.startsWith("hbook") || page.startsWith("hsec") -> "الحديث والكتب"
+                        page == "hsearch" -> "البحث في الحديث"
+                        page == "hfav" -> "المفضلة"
+                        page == "guides" || page.startsWith("guide_") -> "الأحكام والعبادات"
+                        page.startsWith("tbook") || page.startsWith("tchap") -> "الكتب"
+                        page == "groups" -> "مجموعات السور"
+                        page == "status" -> "حالة النظام"
+                        page == "qibla" -> "القبلة"
+                        page == "calibrate" -> "المعايرة"
+                        page == "place" -> "الموقع والحساب"
+                        page == "week" || page == "month" -> "المواقيت"
+                        else -> "المزيد"
+                    }
+                    val fullReader = page.startsWith("read") || page.startsWith("page")
+                    val infoHint = when (page) {
+                        "guides" -> "عن الأحكام والعبادات" to vm.library.guideNote.second
+                        else -> null
+                    }
+                    Column(if (fullReader) Modifier.fillMaxSize() else Modifier.statusBarsPadding()) {
+                        if (!fullReader) Toolbar(
+                            label = label,
+                            back = { nav.popBackStack() },
+                            info = infoHint,
+                            actions = {
+                                IconButton(openDrawer) { Icon(Icons.Outlined.Menu, "القائمة") }
+                            }
+                        )
+                        when {
+                            page == "week" || page == "month" -> Timetable(p, page == "week")
+                            page.startsWith("dhikr") -> Adhkar(vm, p, go, page.drop(5).toInt())
+                            page == "tasbih" -> TasbihScreen(vm, p, go)
+                            page == "tasbihHistory" -> TasbihHistory(vm, p)
+                            page == "calendar" -> CalendarScreen(vm, p, go)
+                            page.startsWith("dayDetail") -> DayDetailScreen(vm, p, page.removePrefix("dayDetail").removePrefix("-").removePrefix("/"))
+                            page == "events" -> EventsScreen(p, go)
+                            page == "converter" -> ConverterScreen(p, go)
+                            page == "ramadan" -> RamadanScreen(vm, p, go)
+                            page == "fasting" -> FastingTrackerScreen(vm, p)
+                            page == "prayerTracking" -> PrayerTrackingScreen(vm, p, go)
+                            page == "prayerStats" -> PrayerStatsScreen(vm)
+                            page == "qada" -> QadaScreen(vm)
+                            page == "travel" -> TravelModeScreen(vm, p)
+                            page == "khatm" -> KhatmScreen(vm, p, go)
+                            page == "hifz" -> HifzScreen(vm, p)
+                            page == "mosques" -> MosquesScreen(p, go)
+                            page == "zakat" -> ZakatScreen(vm, p)
+                            page == "names99" -> Names99Screen(vm, p)
+                            page == "reminders" -> RemindersScreen(vm, p, go)
+                            page == "appearance" -> AppearanceScreen(vm, p)
+                            page == "backup" -> BackupScreen(vm, p)
+                            page == "about" -> AboutScreen()
+                            page == "audio" -> PlayerControls(vm, p, go)
+                            page == "voices" -> Voices(vm, p)
+                            page == "downloads" -> Downloads(vm, p)
+                            page.startsWith("repeat") -> Repeat(vm, p, page.drop(6).toInt(), go)
+                            page == "readerSettings" -> ReaderSettings(vm, p)
+                            page.startsWith("page") -> Reading(vm, p, 1, go, initialPageOverride = page.drop(4).toIntOrNull() ?: 1, onBack = { nav.popBackStack() })
+                            page.startsWith("read") -> Reading(vm, p, page.drop(4).toIntOrNull() ?: 1, go, onBack = { nav.popBackStack() })
+                            page == "marks" || page == "search" -> SearchBook(vm, p, page == "marks", go)
+                            page == "goto" -> Jump(vm, p, go)
+                            page == "silence" -> SilentMode(vm, p)
+                            page.startsWith("sound") -> Sound(vm, p, page.last().digitToInt())
+                            page == "checkpoints" -> CheckpointsScreen(vm, p, go)
+                            page == "library" -> com.tsouli.salat.feature.library.LibraryHome(vm, p, go)
+                            page == "hsearch" -> com.tsouli.salat.feature.library.HadithSearchScreen(vm, p)
+                            page == "hfav" -> com.tsouli.salat.feature.library.HadithFavouritesScreen(vm, p)
+                            page.startsWith("hbook") -> com.tsouli.salat.feature.library.HadithBookScreen(vm, p, page.drop(5).toIntOrNull() ?: 1, go)
+                            page.startsWith("hsec") -> page.drop(4).split('_').let { com.tsouli.salat.feature.library.HadithListScreen(vm, p, it[0].toIntOrNull() ?: 1, it.getOrNull(1)?.toIntOrNull() ?: -1) }
+                            page == "guides" -> com.tsouli.salat.feature.library.GuidesScreen(vm, go)
+                            page.startsWith("guide_") -> com.tsouli.salat.feature.library.GuideScreen(vm, p, page.removePrefix("guide_"))
+                            page.startsWith("tbook") -> com.tsouli.salat.feature.library.TextBookScreen(vm, page.drop(5).toIntOrNull() ?: 1, go)
+                            page.startsWith("tchap") -> page.drop(5).split('_').let { com.tsouli.salat.feature.library.TextChapterScreen(vm, p, it[0].toIntOrNull() ?: 1, it.getOrNull(1)?.toIntOrNull() ?: 1, go) }
+                            page == "groups" -> GroupsScreen(vm, p, go)
+                            page.startsWith("gopray") -> GoPrayScreen(vm, p, page.drop(6).toIntOrNull() ?: 0) { nav.popBackStack() }
+                            page == "status" -> Permissions(go)
+                            page == "qibla" -> Compass(p, go)
+                            page == "calibrate" -> Calibration()
+                            page == "place" -> PlaceOptions(vm, p)
+                            page.startsWith("detail") -> Detail(vm, p, page.last().digitToInt(), go)
+                            page == "samples" -> Page { Samples(vm) }
+                            page == "settings" -> Page {
+                                AlertSettings(vm, p, go)
+                                Panel {
+                                    Item(Icons.Outlined.LocationOn, "الموقع والحساب", click = { go("place") })
+                                    Item(Icons.Outlined.NotificationsActive, "التذكيرات", click = { go("reminders") })
+                                    Item(Icons.AutoMirrored.Outlined.MenuBook, "إعدادات قراءة القرآن", click = { go("readerSettings") })
+                                    Item(Icons.Outlined.Palette, "المظهر", click = { go("appearance") })
+                                    Item(Icons.Outlined.CloudDone, "النسخ الاحتياطي والاستعادة", click = { go("backup") })
+                                    Item(Icons.Outlined.Shield, "حالة النظام", click = { go("status") })
+                                    Item(Icons.Outlined.Info, "حول التطبيق والتراخيص", click = { go("about") })
+                                }
+                            }
+                            else -> Notice("قيد الإعداد")
+                        }
                     }
                 }
             }

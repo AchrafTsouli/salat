@@ -249,12 +249,21 @@ class AlarmReceiver : BroadcastReceiver() {
                     val label = prayerLabel(i)
                     when (kind) {
                         "test", "prayer" -> {
+                            val doSilence = !test && p.value("silence") == "true"
                             if (test || p.value("mode$i") == "sound") {
-                                val service = Intent(ctx, AdhanService::class.java).putExtra("test", test).putExtra("i", i)
+                                val service = Intent(ctx, AdhanService::class.java)
+                                    .putExtra("test", test)
+                                    .putExtra("i", i)
+                                    .putExtra("silenceAfter", doSilence)
                                 runCatching { ContextCompat.startForegroundService(ctx, service) }
-                                    .onFailure { ctx.notice(904, "صلاة", label) }
-                            } else if (p.value("mode$i") == "notify") ctx.notice(id, "صلاة", label)
-                            if (!test && p.value("silence") == "true") Silence.begin(ctx, p, i)
+                                    .onFailure {
+                                        ctx.notice(904, "صلاة", label)
+                                        if (doSilence) Silence.begin(ctx, p, i)
+                                    }
+                            } else {
+                                if (p.value("mode$i") == "notify") ctx.notice(id, "صلاة", label)
+                                if (doSilence) Silence.begin(ctx, p, i)
+                            }
                             if (!test && p.value("goPray") == "true") GoPray.schedule(ctx, p, i, date, first = true)
                         }
                         "nudge" -> if (db.logs().range(date, date).first().none { it.prayer == i && it.status != "missed" }) {
@@ -341,6 +350,8 @@ class AdhanService : Service() {
     private var player: MediaPlayer? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var focusReq: AudioFocusRequest? = null
+    private var pendingSilencePrayer: Int = -1
+    private var cachedPrefs: Preferences? = null
 
     private fun startFg(notification: Notification) {
         val type = if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0
@@ -356,6 +367,7 @@ class AdhanService : Service() {
         }
         val i = intent?.getIntExtra("i", 0) ?: 0
         val test = intent?.getBooleanExtra("test", false) == true
+        pendingSilencePrayer = if (!test && intent?.getBooleanExtra("silenceAfter", false) == true) i else -1
         alertChannel("Adhan")
         val stop = PendingIntent.getService(this, PLAY, Intent(this, AdhanService::class.java).setAction("stop"), FLAGS)
         val open = open(PLAY, "ring")
@@ -378,7 +390,7 @@ class AdhanService : Service() {
                 ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "salat:adhan")
                 ?.apply { setReferenceCounted(false) }
         }
-        runCatching { wakeLock?.acquire(9 * 60 * 1000L) }
+        runCatching { wakeLock?.acquire(11 * 60 * 1000L) }
 
         val attrs = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_ALARM)
@@ -398,10 +410,11 @@ class AdhanService : Service() {
         playJob?.cancel()
         playJob = scope.launch {
             val p = store.data.first()
+            cachedPrefs = p
             val source = p.value("sound$i")
             val uri = adhanUri(source, i)
             val savedVol = (p.value("volume$i", "80").toFloatOrNull() ?: 80f).coerceIn(5f, 100f) / 100f
-            val vol = if (test) savedVol.coerceAtLeast(0.45f) else savedVol
+            val vol = if (test) savedVol.coerceAtLeast(0.55f) else savedVol
             val fade = !test && p.value("fade$i") == "true"
             runCatching {
                 player?.release()
@@ -423,13 +436,13 @@ class AdhanService : Service() {
                         true
                     }
                     mp.setOnPreparedListener {
-                        val start = if (fade) 0f else vol
+                        val start = if (fade) vol * 0.25f else vol
                         it.setVolume(start, start)
                         it.start()
                         if (fade) scope.launch {
-                            repeat(20) { step ->
+                            repeat(8) { step ->
                                 delay(500)
-                                val gain = vol * (step + 1) / 20
+                                val gain = vol * (0.25f + 0.75f * (step + 1) / 8f)
                                 runCatching { mp.setVolume(gain, gain) }
                             }
                         }
@@ -437,7 +450,8 @@ class AdhanService : Service() {
                     mp.prepareAsync()
                 }
             }.onFailure { stopSelf() }
-            delay(if (test) 15000L else 480000L)
+            // Play all the way to onCompletion (10 min safety cap only — never cut off early).
+            delay(600000L)
             stopSelf(startId)
         }
         return START_NOT_STICKY
@@ -451,8 +465,15 @@ class AdhanService : Service() {
         focusReq = null
         runCatching { if (wakeLock?.isHeld == true) wakeLock?.release() }
         wakeLock = null
+        val silencePrayer = pendingSilencePrayer
+        val prefs = cachedPrefs
+        pendingSilencePrayer = -1
+        cachedPrefs = null
         playing.value = null
         stopForeground(STOP_FOREGROUND_REMOVE)
+        if (silencePrayer >= 0 && prefs != null) {
+            Silence.begin(applicationContext, prefs, silencePrayer)
+        }
         super.onDestroy()
     }
 }

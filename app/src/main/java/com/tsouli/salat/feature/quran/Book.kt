@@ -18,6 +18,21 @@ data class LineSpan(val start: Int, val end: Int, val verseId: Int)
 
 fun Preferences.riwaya(): String = if (value("riwaya", "warsh") == "hafs") "hafs" else "warsh"
 fun Preferences.isMushafMode(): Boolean = value("pages", "true") != "false"
+fun Preferences.useWesternDigits(): Boolean = value("numerals", "western") != "arabic"
+
+fun formatMushafNumber(n: Int, western: Boolean): String =
+    if (western) n.toString()
+    else n.toString().map { ch -> if (ch in '0'..'9') ('\u0660'.code + (ch - '0')).toChar() else ch }.joinToString("")
+
+fun formatLineDigits(text: String, western: Boolean): String {
+    if (!western) return text
+    return buildString(text.length) {
+        for (ch in text) {
+            if (ch in '\u0660'..'\u0669') append(('0'.code + (ch.code - 0x0660)).toChar())
+            else append(ch)
+        }
+    }
+}
 
 fun plain(text: String): String = buildString(text.length) {
     for (ch in text) {

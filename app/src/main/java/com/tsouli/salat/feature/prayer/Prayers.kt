@@ -141,7 +141,7 @@ fun AlertName(mode: String) = when (mode) {
     }
 }
 
-@Composable fun Home(vm: PreferencesModel, p: Preferences, go: (String) -> Unit) {
+@Composable fun Home(vm: PreferencesModel, p: Preferences, go: (String) -> Unit, onMenu: (() -> Unit)? = null) {
     val ctx = LocalContext.current
     val schedule = remember(p) { p.schedule() }
     val now = clock()
@@ -174,7 +174,19 @@ fun AlertName(mode: String) = when (mode) {
 
     Page {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            CityLine(schedule.place, go)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (onMenu != null) {
+                    Surface(
+                        onClick = onMenu,
+                        shape = CircleShape,
+                        color = colors.surface,
+                        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.65f))
+                    ) {
+                        Icon(Icons.Outlined.Menu, "القائمة", Modifier.padding(9.dp))
+                    }
+                }
+                CityLine(schedule.place, go)
+            }
             Surface(
                 onClick = { go("status") },
                 shape = CircleShape,

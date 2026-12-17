@@ -6,32 +6,32 @@
   },
   "guides": [
     {
-      "id": "wudu", "icon": "water",
+      "id": "wudu", "icon": "water", "category": "tahara",
       "fr": "Les ablutions (wudu’)", "ar": "الوضوء", "en": "Ablution (wudu’)",
       "steps": [
         {"fr": "L’intention dans le cœur : faire les ablutions pour la prière.", "ar": "النية بالقلب: الوضوء للصلاة.", "en": "Intention in the heart: performing ablution for prayer.", "ev": [{"h": "bukhari:1", "k": "بالنيات"}]},
-        {"fr": "Se laver les mains (les paumes) trois fois.", "ar": "غسل الكفين ثلاثاً.", "en": "Wash the hands three times.", "ev": [{"h": "bukhari:159", "k": "كفيه ثلاث"}]},
-        {"fr": "Se rincer la bouche et le nez (madmada, istinshaq).", "ar": "المضمضة والاستنشاق.", "en": "Rinse the mouth and the nose.", "ev": [{"h": "bukhari:159", "k": "فمضمض"}]},
-        {"fr": "Laver le visage trois fois.", "ar": "غسل الوجه ثلاثاً.", "en": "Wash the face three times.", "ev": [{"q": "5:6"}, {"h": "bukhari:159", "k": "وجهه ثلاثا"}]},
-        {"fr": "Laver les bras jusqu’aux coudes, trois fois.", "ar": "غسل اليدين إلى المرفقين ثلاثاً.", "en": "Wash the arms up to the elbows three times.", "ev": [{"q": "5:6"}, {"h": "bukhari:159", "k": "المرفقين"}]},
-        {"fr": "Passer les mains mouillées sur la tête.", "ar": "مسح الرأس.", "en": "Wipe over the head.", "ev": [{"q": "5:6"}, {"h": "bukhari:159", "k": "مسح برأسه"}]},
-        {"fr": "Laver les pieds jusqu’aux chevilles, trois fois.", "ar": "غسل الرجلين إلى الكعبين ثلاثاً.", "en": "Wash the feet up to the ankles three times.", "ev": [{"q": "5:6"}, {"h": "bukhari:159", "k": "الكعبين"}]},
+        {"pose": "wudu_hands", "fr": "Se laver les mains (les paumes) trois fois.", "ar": "غسل الكفين ثلاثاً.", "en": "Wash the hands three times.", "ev": [{"h": "bukhari:159", "k": "كفيه ثلاث"}]},
+        {"pose": "wudu_mouth", "fr": "Se rincer la bouche et le nez (madmada, istinshaq).", "ar": "المضمضة والاستنشاق.", "en": "Rinse the mouth and the nose.", "ev": [{"h": "bukhari:159", "k": "فمضمض"}]},
+        {"pose": "wudu_face", "fr": "Laver le visage trois fois.", "ar": "غسل الوجه ثلاثاً.", "en": "Wash the face three times.", "ev": [{"q": "5:6"}, {"h": "bukhari:159", "k": "وجهه ثلاثا"}]},
+        {"pose": "wudu_arms", "fr": "Laver les bras jusqu’aux coudes, trois fois.", "ar": "غسل اليدين إلى المرفقين ثلاثاً.", "en": "Wash the arms up to the elbows three times.", "ev": [{"q": "5:6"}, {"h": "bukhari:159", "k": "المرفقين"}]},
+        {"pose": "wudu_head", "fr": "Passer les mains mouillées sur la tête.", "ar": "مسح الرأس.", "en": "Wipe over the head.", "ev": [{"q": "5:6"}, {"h": "bukhari:159", "k": "مسح برأسه"}]},
+        {"pose": "wudu_feet", "fr": "Laver les pieds jusqu’aux chevilles, trois fois.", "ar": "غسل الرجلين إلى الكعبين ثلاثاً.", "en": "Wash the feet up to the ankles three times.", "ev": [{"q": "5:6"}, {"h": "bukhari:159", "k": "الكعبين"}]},
         {"fr": "Après : l’invocation « Ash-hadu an la ilaha illa Allah… ».", "ar": "بعده: الشهادة كما في الحديث.", "en": "Afterwards: the testimony as in the hadith.", "ev": [{"h": "muslim:234", "k": "أشهد أن لا إله إلا الله"}]},
         {"fr": "Ce qui l’annule : tout hadath (gaz, etc.) ; il faut refaire les ablutions avant de prier.", "ar": "ينقضه الحدث، فلا تقبل الصلاة حتى يتوضأ.", "en": "Any hadath (wind, etc.) breaks it; renew ablution before praying.", "ev": [{"h": "bukhari:135", "k": "لا تقبل صلاة من أحدث"}]}
       ]
     },
     {
-      "id": "tayammum", "icon": "terrain",
+      "id": "tayammum", "icon": "terrain", "category": "tahara",
       "fr": "Les ablutions sèches (tayammum)", "ar": "التيمم", "en": "Dry ablution (tayammum)",
       "steps": [
         {"fr": "Permis quand on ne trouve pas d’eau (ou qu’on ne peut pas l’utiliser, ex. maladie).", "ar": "يشرع عند فقد الماء أو العجز عن استعماله كالمرض.", "en": "Allowed when no water is found (or it cannot be used, e.g. illness).", "ev": [{"q": "5:6"}, {"q": "4:43"}]},
         {"fr": "La terre a été rendue purificatrice pour cette communauté.", "ar": "جعلت الأرض مسجداً وطهوراً.", "en": "The earth was made a means of purification.", "ev": [{"h": "bukhari:335", "k": "مسجدا وطهورا"}]},
-        {"fr": "Frapper la terre (surface pure) avec les deux mains une fois, souffler dessus.", "ar": "ضرب الأرض بالكفين ضربة واحدة والنفخ فيهما.", "en": "Strike the clean earth once with both hands and blow on them.", "ev": [{"h": "bukhari:338", "k": "إنما كان"}]},
-        {"fr": "Passer les mains sur le visage puis sur le dos des mains.", "ar": "مسح الوجه والكفين.", "en": "Wipe the face, then the backs of the hands.", "ev": [{"h": "bukhari:338", "k": "وجهه"}]}
+        {"pose": "tayammum_strike", "fr": "Frapper la terre (surface pure) avec les deux mains une fois, souffler dessus.", "ar": "ضرب الأرض بالكفين ضربة واحدة والنفخ فيهما.", "en": "Strike the clean earth once with both hands and blow on them.", "ev": [{"h": "bukhari:338", "k": "إنما كان"}]},
+        {"pose": "tayammum_wipe", "fr": "Passer les mains sur le visage puis sur le dos des mains.", "ar": "مسح الوجه والكفين.", "en": "Wipe the face, then the backs of the hands.", "ev": [{"h": "bukhari:338", "k": "وجهه"}]}
       ]
     },
     {
-      "id": "ghusl", "icon": "shower",
+      "id": "ghusl", "icon": "shower", "category": "tahara",
       "fr": "Le grand lavage (ghusl)", "ar": "الغسل", "en": "Full bath (ghusl)",
       "steps": [
         {"fr": "Obligatoire après la janaba (et à la fin des règles).", "ar": "يجب من الجنابة (وبعد الحيض).", "en": "Required after janaba (and after menses).", "ev": [{"q": "5:6"}]},
@@ -42,22 +42,32 @@
       ]
     },
     {
-      "id": "salat", "icon": "prayer",
+      "id": "salat", "icon": "prayer", "category": "faraid",
       "fr": "Comment prier (as-salat)", "ar": "صفة الصلاة", "en": "How to pray",
       "steps": [
         {"fr": "Prier comme le Prophète ﷺ priait.", "ar": "الصلاة كما صلى النبي ﷺ.", "en": "Pray as the Prophet ﷺ prayed.", "ev": [{"h": "bukhari:631", "k": "كما رأيتموني أصلي"}]},
-        {"fr": "Être en état de pureté, face à la qibla, puis dire « Allahu akbar ».", "ar": "الطهارة واستقبال القبلة ثم التكبير.", "en": "Be in purity, face the qibla, then say “Allahu akbar”.", "ev": [{"h": "bukhari:757", "k": "فكبر"}]},
-        {"fr": "Lever les mains à hauteur des épaules à l’ouverture.", "ar": "رفع اليدين حذو المنكبين عند الافتتاح.", "en": "Raise the hands to the shoulders when starting.", "ev": [{"h": "bukhari:735", "k": "حذو منكبيه"}]},
-        {"fr": "Réciter al-Fatiha à chaque rak‘a, puis ce qui est facile du Coran.", "ar": "قراءة الفاتحة في كل ركعة ثم ما تيسر.", "en": "Recite al-Fatiha in every rak‘a, then what is easy of the Quran.", "ev": [{"h": "bukhari:756", "k": "بفاتحة الكتاب"}, {"h": "bukhari:757", "k": "ما تيسر"}]},
-        {"fr": "S’incliner (ruku‘) jusqu’à être posé, puis se relever jusqu’à être droit.", "ar": "الركوع حتى الطمأنينة ثم الرفع حتى الاعتدال.", "en": "Bow until still, then rise until fully upright.", "ev": [{"h": "bukhari:757", "k": "حتى تطمئن راكعا"}]},
-        {"fr": "Se prosterner (sujud) avec calme, s’asseoir, se prosterner une deuxième fois.", "ar": "السجود بطمأنينة ثم الجلوس ثم السجدة الثانية.", "en": "Prostrate calmly, sit, then prostrate a second time.", "ev": [{"h": "bukhari:757", "k": "حتى تطمئن ساجدا"}]},
-        {"fr": "Le tashahhud en position assise.", "ar": "التشهد في الجلوس.", "en": "The tashahhud while sitting.", "ev": [{"h": "bukhari:831", "k": "التحيات لله"}]},
+        {"pose": "salat_qiyam", "fr": "Être en état de pureté, face à la qibla, puis dire « Allahu akbar ».", "ar": "الطهارة واستقبال القبلة ثم التكبير.", "en": "Be in purity, face the qibla, then say “Allahu akbar”.", "ev": [{"h": "bukhari:757", "k": "فكبر"}]},
+        {"pose": "salat_takbir", "fr": "Lever les mains à hauteur des épaules à l’ouverture.", "ar": "رفع اليدين حذو المنكبين عند الافتتاح.", "en": "Raise the hands to the shoulders when starting.", "ev": [{"h": "bukhari:735", "k": "حذو منكبيه"}]},
+        {"pose": "salat_recite", "fr": "Réciter al-Fatiha à chaque rak‘a, puis ce qui est facile du Coran.", "ar": "قراءة الفاتحة في كل ركعة ثم ما تيسر.", "en": "Recite al-Fatiha in every rak‘a, then what is easy of the Quran.", "ev": [{"h": "bukhari:756", "k": "بفاتحة الكتاب"}, {"h": "bukhari:757", "k": "ما تيسر"}]},
+        {"pose": "salat_ruku", "fr": "S’incliner (ruku‘) jusqu’à être posé, puis se relever jusqu’à être droit.", "ar": "الركوع حتى الطمأنينة ثم الرفع حتى الاعتدال.", "en": "Bow until still, then rise until fully upright.", "ev": [{"h": "bukhari:757", "k": "حتى تطمئن راكعا"}]},
+        {"pose": "salat_sujud", "fr": "Se prosterner (sujud) avec calme, s’asseoir, se prosterner une deuxième fois.", "ar": "السجود بطمأنينة ثم الجلوس ثم السجدة الثانية.", "en": "Prostrate calmly, sit, then prostrate a second time.", "ev": [{"h": "bukhari:757", "k": "حتى تطمئن ساجدا"}]},
+        {"pose": "salat_juloos", "fr": "Le tashahhud en position assise.", "ar": "التشهد في الجلوس.", "en": "The tashahhud while sitting.", "ev": [{"h": "bukhari:831", "k": "التحيات لله"}]},
         {"fr": "La prière sur le Prophète ﷺ (as-salat al-ibrahimiyya).", "ar": "الصلاة على النبي ﷺ (الإبراهيمية).", "en": "Prayer upon the Prophet ﷺ (Ibrahimiyya).", "ev": [{"h": "bukhari:3370", "k": "كما صليت على"}]},
-        {"fr": "Terminer par le salam à droite puis à gauche.", "ar": "التسليم عن اليمين وعن اليسار.", "en": "End with salam to the right, then the left.", "ev": [{"h": "muslim:582", "k": "عن يمينه وعن يساره"}]}
+        {"pose": "salat_taslim", "fr": "Terminer par le salam à droite puis à gauche.", "ar": "التسليم عن اليمين وعن اليسار.", "en": "End with salam to the right, then the left.", "ev": [{"h": "muslim:582", "k": "عن يمينه وعن يساره"}]}
       ]
     },
     {
-      "id": "sahw", "icon": "undo",
+      "id": "jumuah", "icon": "mosque", "category": "faraid",
+      "fr": "La prière du vendredi (Jumu‘ah)", "ar": "صلاة الجمعة وآدابها", "en": "Friday prayer (Jumu‘ah)",
+      "steps": [
+        {"fr": "Se hâter vers le rappel d’Allah dès l’appel du vendredi et délaisser le commerce.", "ar": "السعي إلى ذكر الله عند النداء يوم الجمعة وترك البيع.", "en": "Hasten to the remembrance of Allah at the Friday call and leave trade.", "ev": [{"q": "62:9"}]},
+        {"fr": "Faire le grand lavage (ghusl) le jour du vendredi.", "ar": "الاغتسال يوم الجمعة واجب على كل محتلم.", "en": "Perform ghusl on Friday.", "ev": [{"h": "bukhari:858", "k": "غسل يوم الجمعة"}, {"h": "bukhari:881", "k": "من اغتسل يوم الجمعة"}]},
+        {"fr": "Écouter attentivement le sermon (khutba) sans parler.", "ar": "الإنصات التام للخطبة وترك الكلام أثناءها.", "en": "Listen attentively to the sermon without speaking.", "ev": [{"h": "bukhari:934", "k": "إذا قلت لصاحبك يوم الجمعة أنصت"}]},
+        {"fr": "Multiplier les invocations : le vendredi comporte une heure d’exaucement.", "ar": "الإكثار من الدعاء؛ ففي يوم الجمعة ساعة استجابة.", "en": "Increase supplication: Friday has an hour when dua is answered.", "ev": [{"h": "bukhari:935", "k": "ساعة لا يوافقها"}]}
+      ]
+    },
+    {
+      "id": "sahw", "icon": "undo", "category": "faraid",
       "fr": "Prosternation de l’oubli (sujud as-sahw)", "ar": "سجود السهو", "en": "Prostration of forgetfulness",
       "steps": [
         {"fr": "Oubli du premier tashahhud : deux prosternations avant le salam.", "ar": "ترك التشهد الأول: سجدتان قبل السلام.", "en": "Missed the first tashahhud: two prostrations before salam.", "ev": [{"h": "bukhari:1224", "k": "كبر قبل التسليم"}]},
@@ -67,7 +77,7 @@
       ]
     },
     {
-      "id": "safar", "icon": "travel",
+      "id": "safar", "icon": "travel", "category": "faraid",
       "fr": "La prière du voyageur", "ar": "صلاة المسافر", "en": "The traveller’s prayer",
       "steps": [
         {"fr": "Raccourcir les prières de 4 rak‘at à 2 (qasr).", "ar": "قصر الرباعية إلى ركعتين.", "en": "Shorten the 4-rak‘a prayers to 2 (qasr).", "ev": [{"q": "4:101"}, {"h": "bukhari:1090", "k": "فأقرت صلاة السفر"}]},
@@ -75,7 +85,7 @@
       ]
     },
     {
-      "id": "janaza", "icon": "janaza",
+      "id": "janaza", "icon": "janaza", "category": "faraid",
       "fr": "La prière funéraire (janaza)", "ar": "صلاة الجنازة", "en": "Funeral prayer (janaza)",
       "steps": [
         {"fr": "Debout, sans ruku‘ ni sujud : quatre takbirat.", "ar": "قياماً بلا ركوع ولا سجود: أربع تكبيرات.", "en": "Standing, without bowing or prostration: four takbirs.", "ev": [{"h": "bukhari:1333", "k": "أربع"}]},
@@ -84,7 +94,7 @@
       ]
     },
     {
-      "id": "eid", "icon": "eid",
+      "id": "eid", "icon": "eid", "category": "faraid",
       "fr": "La prière de l’Aïd", "ar": "صلاة العيد", "en": "The Eid prayer",
       "steps": [
         {"fr": "Aïd al-Fitr : manger quelques dattes avant de sortir.", "ar": "عيد الفطر: أكل تمرات قبل الخروج.", "en": "Eid al-Fitr: eat a few dates before going out.", "ev": [{"h": "bukhari:953", "k": "تمرات"}]},
@@ -93,14 +103,14 @@
       ]
     },
     {
-      "id": "istisqa", "icon": "rain",
+      "id": "istisqa", "icon": "rain", "category": "faraid",
       "fr": "La prière de demande de pluie (istisqa’)", "ar": "صلاة الاستسقاء", "en": "Prayer for rain (istisqa’)",
       "steps": [
         {"fr": "Sortir au lieu de prière, invoquer face à la qibla, retourner son manteau, prier deux rak‘at.", "ar": "الخروج إلى المصلى والدعاء مستقبل القبلة وتحويل الرداء وصلاة ركعتين.", "en": "Go out to the prayer ground, supplicate facing the qibla, turn the cloak, pray two rak‘as.", "ev": [{"h": "bukhari:1012", "k": "رداءه"}]}
       ]
     },
     {
-      "id": "kusuf", "icon": "eclipse",
+      "id": "kusuf", "icon": "eclipse", "category": "faraid",
       "fr": "La prière de l’éclipse (kusuf)", "ar": "صلاة الكسوف", "en": "Eclipse prayer",
       "steps": [
         {"fr": "Lors d’une éclipse : invoquer Allah, faire le takbir, prier et donner l’aumône.", "ar": "عند الكسوف: الدعاء والتكبير والصلاة والصدقة.", "en": "During an eclipse: supplicate, say takbir, pray and give charity.", "ev": [{"h": "bukhari:1044", "k": "وصلوا وتصدقوا"}]},
@@ -108,7 +118,64 @@
       ]
     },
     {
-      "id": "zakat", "icon": "zakat",
+      "id": "rawatib", "icon": "star", "category": "sunan",
+      "fr": "Les prières surérogatoires régulières (Rawatib)", "ar": "السنن الرواتب", "en": "Regular Sunnah prayers (Rawatib)",
+      "steps": [
+        {"fr": "Douze rak‘at par jour et nuit : une maison bâtie au Paradis.", "ar": "من صلى اثنتي عشرة ركعة في يوم وليلة بُني له بهن بيت في الجنة.", "en": "Twelve rak‘as daily: a house built in Paradise.", "ev": [{"h": "muslim:728", "k": "بيت في الجنة"}]},
+        {"fr": "Répartition : 4 avant Dhuhr, 2 après Dhuhr, 2 après Maghrib, 2 après Isha, 2 avant Fajr.", "ar": "تفصيلها: أربع قبل الظهر وركعتان بعدها، وركعتان بعد المغرب، وركعتان بعد العشاء، وركعتان قبل الفجر.", "en": "4 before Dhuhr, 2 after Dhuhr, 2 after Maghrib, 2 after Isha, 2 before Fajr.", "ev": [{"h": "tirmidhi:415", "k": "أربعا قبل الظهر"}, {"h": "bukhari:1180", "k": "عشر ركعات"}]},
+        {"fr": "Les deux rak‘at de l’aube (Fajr) valent mieux que ce monde et tout ce qu’il contient.", "ar": "ركعتا الفجر خير من الدنيا وما فيها.", "en": "The two rak‘as before Fajr are better than the world and all it contains.", "ev": [{"h": "muslim:725", "k": "ركعتا الفجر خير"}]}
+      ]
+    },
+    {
+      "id": "witr", "icon": "night", "category": "sunan",
+      "fr": "La prière de nuit et le Witr", "ar": "قيام الليل والوتر", "en": "Night prayer and Witr",
+      "steps": [
+        {"fr": "La prière de nuit se fait deux rak‘at par deux rak‘at.", "ar": "صلاة الليل مثنى مثنى (ركعتين ركعتين).", "en": "Night prayer is performed two rak‘as at a time.", "ev": [{"h": "bukhari:990", "k": "صلاة الليل مثنى مثنى"}]},
+        {"fr": "Clore la prière de la nuit par une rak‘a impaire (Witr).", "ar": "ختم صلاة الليل بركعة وتر.", "en": "Make Witr the last of your night prayers.", "ev": [{"h": "bukhari:998", "k": "اجعلوا آخر صلاتكم بالليل وترا"}]},
+        {"fr": "Le Prophète ﷺ a recommandé de prier le Witr avant de dormir pour qui craint de ne pas se lever.", "ar": "الوصية بصلاة الوتر قبل النوم لمن لم يضمن الاستيقاظ آخر الليل.", "en": "Recommended to pray Witr before sleeping if unsure of waking up.", "ev": [{"h": "bukhari:1178", "k": "أوصاني خليلي بثلاث"}]}
+      ]
+    },
+    {
+      "id": "duha", "icon": "sun", "category": "sunan",
+      "fr": "La prière de la matinée (Duha)", "ar": "صلاة الضحى", "en": "Morning prayer (Duha)",
+      "steps": [
+        {"fr": "Deux rak‘at de Duha suffisent comme aumône pour chacune des 360 articulations du corps.", "ar": "ركعتا الضحى تجزئ عن الصدقة الواجبة على كل سلامى (مفصل) من الجسد.", "en": "Two rak‘as of Duha suffice as charity for every joint of the body.", "ev": [{"h": "muslim:720", "k": "يصبح على كل سلامى"}]},
+        {"fr": "Le Prophète ﷺ l’a recommandée parmi trois actes quotidiens.", "ar": "أوصى بها النبي ﷺ أبا هريرة رضي الله عنه ألا يدعها.", "en": "The Prophet ﷺ advised never to abandon it.", "ev": [{"h": "bukhari:1178", "k": "أوصاني خليلي بثلاث"}]}
+      ]
+    },
+    {
+      "id": "istikhara", "icon": "compass", "category": "sunan",
+      "fr": "La prière de consultation (Istikhara)", "ar": "صلاة الاستخارة", "en": "Prayer of seeking guidance (Istikhara)",
+      "steps": [
+        {"fr": "Lorsqu’une affaire importante se présente, prier deux rak‘at surérogatoires puis réciter l’invocation de l’Istikhara.", "ar": "إذا همّ المسلم بالأمر ركع ركعتين من غير الفريضة، ثم دعا بدعاء الاستخارة المأثور.", "en": "When deciding on a matter, pray two voluntary rak‘as and recite the Istikhara supplication.", "ev": [{"h": "bukhari:1166", "k": "يعلمنا الاستخارة في الأمور"}]}
+      ]
+    },
+    {
+      "id": "siyam", "icon": "fasting", "category": "pillars",
+      "fr": "Le jeûne obligatoire (Ramadan)", "ar": "صيام رمضان", "en": "Ramadan fasting",
+      "steps": [
+        {"fr": "Jeûne du Ramadan prescrit ; malades et voyageurs rattrapent.", "ar": "فرض صيام رمضان، والمريض والمسافر يقضيان.", "en": "Ramadan fasting is prescribed; the sick and travellers make up.", "ev": [{"q": "2:183"}, {"q": "2:185"}]},
+        {"fr": "Commencer et finir le mois à la vue du croissant.", "ar": "الصوم والفطر لرؤية الهلال.", "en": "Start and end the month by sighting the crescent.", "ev": [{"h": "bukhari:1909", "k": "لرؤيته"}]},
+        {"fr": "Du lever de l’aube au coucher du soleil.", "ar": "من طلوع الفجر إلى الليل.", "en": "From dawn until sunset.", "ev": [{"q": "2:187"}]},
+        {"fr": "Le suhur est béni.", "ar": "في السحور بركة.", "en": "The suhur is blessed.", "ev": [{"h": "bukhari:1923", "k": "بركة"}]},
+        {"fr": "Rompre le jeûne sans tarder au coucher du soleil.", "ar": "تعجيل الفطر.", "en": "Break the fast promptly at sunset.", "ev": [{"h": "bukhari:1957", "k": "عجلوا الفطر"}]},
+        {"fr": "Manger ou boire par oubli n’annule pas le jeûne.", "ar": "الأكل والشرب نسياناً لا يفسد الصوم.", "en": "Eating or drinking forgetfully does not break the fast.", "ev": [{"h": "bukhari:1933", "k": "نسي"}]},
+        {"fr": "Jeûner le Ramadan avec foi et espérance efface les péchés passés.", "ar": "من صام رمضان إيماناً واحتساباً غفر له.", "en": "Fasting Ramadan with faith and hope erases past sins.", "ev": [{"h": "bukhari:1901", "k": "صام رمضان"}]}
+      ]
+    },
+    {
+      "id": "siyam_nafl", "icon": "moon", "category": "sunan",
+      "fr": "Le jeûne surérogatoire", "ar": "صيام التطوع", "en": "Voluntary fasting",
+      "steps": [
+        {"fr": "Six jours de Shawwal après Ramadan équivalent au jeûne de toute l’année.", "ar": "صيام ستة أيام من شوال بعد رمضان يعدل صيام الدهر.", "en": "Six days of Shawwal after Ramadan equals fasting the whole year.", "ev": [{"h": "muslim:1164", "k": "من صام رمضان ثم أتبعه ستا"}]},
+        {"fr": "Le jeûne du lundi et du jeudi : les œuvres y sont exposées.", "ar": "صيام الاثنين والخميس؛ تُعرض فيهما الأعمال على الله.", "en": "Fasting Mondays and Thursdays when deeds are presented.", "ev": [{"h": "tirmidhi:747", "k": "تعرض الأعمال يوم الاثنين"}]},
+        {"fr": "Trois jours de chaque mois lunaire (les jours blancs : 13, 14, 15).", "ar": "صيام ثلاثة أيام من كل شهر.", "en": "Fasting three days every lunar month.", "ev": [{"h": "bukhari:1178", "k": "ثلاثة أيام من كل شهر"}]},
+        {"fr": "Le jeûne du jour de ‘Arafah pour le non-pèlerin.", "ar": "فضل صيام يوم عرفة لغير الحاج.", "en": "Fasting the Day of Arafah for non-pilgrims.", "ev": [{"h": "muslim:1162", "k": "عرفة"}]},
+        {"fr": "Un jour jeûné dans le sentier d’Allah éloigne du Feu de soixante-dix automnes.", "ar": "من صام يوماً في سبيل الله باعد الله وجهه عن النار سبعين خريفاً.", "en": "Fasting a day for Allah distances the face from the Fire by seventy years.", "ev": [{"h": "bukhari:2840", "k": "من صام يوما في سبيل الله"}]}
+      ]
+    },
+    {
+      "id": "zakat", "icon": "zakat", "category": "pillars",
       "fr": "La zakat", "ar": "الزكاة", "en": "Zakat",
       "steps": [
         {"fr": "Pilier obligatoire, cité avec la prière.", "ar": "ركن واجب مقرون بالصلاة.", "en": "An obligatory pillar, mentioned with prayer.", "ev": [{"q": "2:43"}, {"q": "9:103"}]},
@@ -119,16 +186,54 @@
       ]
     },
     {
-      "id": "siyam", "icon": "fasting",
-      "fr": "Le jeûne (siyam)", "ar": "الصيام", "en": "Fasting",
+      "id": "umrah", "icon": "kaaba", "category": "pillars",
+      "fr": "La ‘Umra et ses rites", "ar": "العمرة ومناسكها", "en": "Umrah and its rites",
       "steps": [
-        {"fr": "Jeûne du Ramadan prescrit ; malades et voyageurs rattrapent.", "ar": "فرض صيام رمضان، والمريض والمسافر يقضيان.", "en": "Ramadan fasting is prescribed; the sick and travellers make up.", "ev": [{"q": "2:183"}, {"q": "2:185"}]},
-        {"fr": "Commencer et finir le mois à la vue du croissant.", "ar": "الصوم والفطر لرؤية الهلال.", "en": "Start and end the month by sighting the crescent.", "ev": [{"h": "bukhari:1909", "k": "لرؤيته"}]},
-        {"fr": "Du lever de l’aube au coucher du soleil.", "ar": "من طلوع الفجر إلى الليل.", "en": "From dawn until sunset.", "ev": [{"q": "2:187"}]},
-        {"fr": "Le suhur est béni.", "ar": "في السحور بركة.", "en": "The suhur is blessed.", "ev": [{"h": "bukhari:1923", "k": "بركة"}]},
-        {"fr": "Rompre le jeûne sans tarder au coucher du soleil.", "ar": "تعجيل الفطر.", "en": "Break the fast promptly at sunset.", "ev": [{"h": "bukhari:1957", "k": "عجلوا الفطر"}]},
-        {"fr": "Manger ou boire par oubli n’annule pas le jeûne.", "ar": "الأكل والشرب نسياناً لا يفسد الصوم.", "en": "Eating or drinking forgetfully does not break the fast.", "ev": [{"h": "bukhari:1933", "k": "نسي"}]},
-        {"fr": "Jeûner le Ramadan avec foi et espérance efface les péchés passés.", "ar": "من صام رمضان إيماناً واحتساباً غفر له.", "en": "Fasting Ramadan with faith and hope erases past sins.", "ev": [{"h": "bukhari:1901", "k": "صام رمضان"}]}
+        {"fr": "L’entrée en sacralisation (Ihram) depuis le Miqat et la Talbiyah.", "ar": "الإحرام من الميقات والتلبية (لبيك اللهم لبيك).", "en": "Entering Ihram from the Miqat and reciting the Talbiyah.", "ev": [{"h": "bukhari:1524", "k": "وقت لأهل المدينة ذا الحليفة"}, {"h": "bukhari:1549", "k": "لبيك اللهم لبيك"}]},
+        {"fr": "Les sept tours autour de la Ka‘ba (Tawaf).", "ar": "الطواف بالبيت سبعة أشواط.", "en": "Seven circuits of Tawaf around the Kaaba.", "ev": [{"h": "bukhari:1641", "k": "الطواف بالبيت"}]},
+        {"fr": "Le parcours entre as-Safa et al-Marwa (Sa‘i) en commençant par as-Safa.", "ar": "السعي بين الصفا والمروة سبعة أشواط، والبدء بالصفا.", "en": "Sa‘i between Safa and Marwah starting at Safa.", "ev": [{"q": "2:158"}, {"h": "bukhari:1643", "k": "الصفا والمروة"}]},
+        {"fr": "Se raser la tête ou raccourcir les cheveux (Halq / Taqsir) pour achever la ‘Umra.", "ar": "الحلق أو التقصير للتحلل من العمرة.", "en": "Shaving or shortening the hair to complete Umrah.", "ev": [{"h": "bukhari:1727", "k": "اللهم ارحم المحلقين"}]},
+        {"fr": "D’une ‘Umra à la suivante, les péchés intermédiaires sont expiés.", "ar": "العمرة إلى العمرة كفارة لما بينهما.", "en": "From one Umrah to the next is expiation for what is between them.", "ev": [{"h": "bukhari:1773", "k": "العمرة إلى العمرة كفارة"}]}
+      ]
+    },
+    {
+      "id": "hajj", "icon": "kaaba", "category": "pillars",
+      "fr": "Le pèlerinage (Hajj)", "ar": "الحج ومناسكه", "en": "Pilgrimage (Hajj)",
+      "steps": [
+        {"fr": "Cinquième pilier de l’Islam pour celui qui en a la capacité.", "ar": "الركن الخامس من أركان الإسلام لمن استطاع إليه سبيلاً.", "en": "Fifth pillar of Islam for whoever is able.", "ev": [{"q": "3:97"}, {"h": "bukhari:8", "k": "بني الإسلام على خمس"}]},
+        {"fr": "L’Ihram au Miqat et la Talbiyah.", "ar": "الإحرام من الميقات والتلبية.", "en": "Ihram at the Miqat and Talbiyah.", "ev": [{"h": "bukhari:1524", "k": "وقت لأهل المدينة ذا الحليفة"}, {"h": "bukhari:1549", "k": "لبيك اللهم لبيك"}]},
+        {"fr": "La station à ‘Arafah le 9 Dhul-Hijja : pilier majeur du Hajj.", "ar": "الوقوف بعرفة؛ فهو ركن الحج الأعظم.", "en": "Standing at Arafah: the central pillar of Hajj.", "ev": [{"h": "tirmidhi:889", "k": "الحج عرفة"}]},
+        {"fr": "Lapidation de Jamrat al-‘Aqabah, sacrifice, rasage/raccourcissement et Tawaf.", "ar": "رمي جمرة العقبة، والحلق أو التقصير، والطواف والسعي.", "en": "Stoning Jamrat al-Aqabah, shaving/trimming, Tawaf and Sa‘i.", "ev": [{"h": "bukhari:1543", "k": "جمرة العقبة"}, {"h": "bukhari:1727", "k": "اللهم ارحم المحلقين"}]},
+        {"fr": "Un Hajj agréé (Mabrur) n’a d’autre récompense que le Paradis.", "ar": "الحج المبرور ليس له جزاء إلا الجنة.", "en": "An accepted Hajj has no reward except Paradise.", "ev": [{"h": "bukhari:1773", "k": "الحج المبرور ليس له جزاء"}]}
+      ]
+    },
+    {
+      "id": "masjid", "icon": "mosque", "category": "adab",
+      "fr": "Éthique de la mosquée et prière en groupe", "ar": "آداب المسجد وصلاة الجماعة", "en": "Mosque etiquette and congregation",
+      "steps": [
+        {"fr": "La prière en commun dépasse la prière individuelle de vingt-sept degrés.", "ar": "صلاة الجماعة تفضل صلاة الفذ بسبع وعشرين درجة.", "en": "Congregational prayer surpasses praying alone by 27 degrees.", "ev": [{"h": "bukhari:645", "k": "صلاة الجماعة تفضل صلاة الفذ"}]},
+        {"fr": "Se rendre à la prière avec calme et sérénité, sans courir.", "ar": "المشي إلى الصلاة بسكينة ووقار دون عجلة.", "en": "Walk to prayer with calm and dignity without rushing.", "ev": [{"h": "bukhari:635", "k": "إذا أتيتم الصلاة فعليكم بالسكينة"}]},
+        {"fr": "Dire l’invocation d’entrée : « Allahumma iftah li abwaba rahmatik ».", "ar": "دعاء دخول المسجد: اللهم افتح لي أبواب رحمتك.", "en": "Supplication upon entering: O Allah, open for me the doors of Your mercy.", "ev": [{"h": "muslim:713", "k": "اللهم افتح لي أبواب رحمتك"}]},
+        {"fr": "Prier deux rak‘at de salutation de la mosquée avant de s’asseoir.", "ar": "صلاة ركعتين تحية المسجد قبل الجلوس.", "en": "Pray two rak‘as of Tahiyyat al-Masjid before sitting.", "ev": [{"h": "bukhari:444", "k": "إذا دخل أحدكم المسجد فليركع"}]}
+      ]
+    },
+    {
+      "id": "adhan_etiquette", "icon": "bell", "category": "adab",
+      "fr": "Sunan de l’Adhan", "ar": "سنن الأذان وإجابته", "en": "Sunnahs of the Adhan",
+      "steps": [
+        {"fr": "Répéter ce que dit le muezzin lorsqu’on entend l’appel.", "ar": "ترديد الأذان خلف المؤذن عند سماعه.", "en": "Repeat after the muezzin upon hearing the call.", "ev": [{"h": "bukhari:611", "k": "إذا سمعتم النداء فقولوا مثل"}]},
+        {"fr": "Dire l’invocation après l’Adhan (« Allahumma Rabba hadhihi d-da‘wati t-tammah… »).", "ar": "الدعاء المأثور بعد الأذان (اللهم رب هذه الدعوة التامة...).", "en": "Recite the authentic dua after the Adhan.", "ev": [{"h": "bukhari:614", "k": "من قال حين يسمع النداء اللهم رب"}]}
+      ]
+    },
+    {
+      "id": "tawbah", "icon": "heart", "category": "adab",
+      "fr": "Repentir, demande de pardon et aumône", "ar": "التوبة والاستغفار والصدقة", "en": "Repentance, forgiveness and charity",
+      "steps": [
+        {"fr": "Ne jamais désespérer de la miséricorde d’Allah : Il pardonne tous les péchés.", "ar": "عدم القنوط من رحمة الله؛ فإن الله يغفر الذنوب جميعاً للتائب.", "en": "Never despair of Allah’s mercy; He forgives all sins.", "ev": [{"q": "39:53"}]},
+        {"fr": "Allah tend Sa main la nuit pour le pécheur du jour et le jour pour celui de la nuit.", "ar": "الله يبسط يده بالليل ليتوب مسيء النهار، وبالنهار ليتوب مسيء الليل.", "en": "Allah accepts repentance day and night.", "ev": [{"h": "muslim:6989", "k": "يبسط يده بالليل ليتوب"}]},
+        {"fr": "Multiplier l’istighfar et réciter Sayyid al-Istighfar matin et soir.", "ar": "الإكثار من الاستغفار والمحافظة على سيد الاستغفار.", "en": "Seek forgiveness often and recite Sayyid al-Istighfar.", "ev": [{"h": "bukhari:6306", "k": "سيد الاستغفار"}, {"h": "bukhari:6307", "k": "أستغفر الله وأتوب إليه في اليوم"}]},
+        {"fr": "L’aumône ne diminue jamais la richesse.", "ar": "الصدقة تزيد المال بركة ولا تنقصه.", "en": "Charity never decreases wealth.", "ev": [{"h": "muslim:2588", "k": "ما نقصت صدقة من مال"}]},
+        {"fr": "Lire le Coran régulièrement : il intercédera pour ses compagnons.", "ar": "مداومة تلاوة القرآن وتعلمه وتعليمه.", "en": "Read and learn the Quran regularly; it will intercede for its companions.", "ev": [{"h": "bukhari:5027", "k": "خيركم من تعلم القرآن"}, {"h": "muslim:804", "k": "اقرءوا القرآن"}]}
       ]
     }
   ]

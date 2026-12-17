@@ -135,10 +135,34 @@ fun TextStyle.tnum(): TextStyle = copy(fontFeatureSettings = "tnum")
     }
 }
 
-@Composable fun Toolbar(label:String, back:(() -> Unit)? = null, actions:@Composable RowScope.() -> Unit = {}) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        if(back != null) IconButton(back) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "رجوع") }
-        Text(label, Modifier.weight(1f), style = fonts.headlineMedium)
+@Composable fun InfoButton(title: String = "معلومة", text: String) {
+    var open by remember { mutableStateOf(false) }
+    IconButton({ open = true }, Modifier.size(36.dp)) {
+        Icon(Icons.Outlined.Info, title, Modifier.size(20.dp), tint = colors.onSurfaceVariant)
+    }
+    if (open) {
+        AlertDialog(
+            onDismissRequest = { open = false },
+            icon = { Icon(Icons.Outlined.Info, null, tint = colors.primary) },
+            title = { Text(title, style = fonts.titleMedium) },
+            text = { Text(text, style = fonts.bodyMedium, color = colors.onSurfaceVariant) },
+            confirmButton = { TextButton({ open = false }) { Text("حسناً") } }
+        )
+    }
+}
+
+@Composable fun Toolbar(
+    label: String,
+    back: (() -> Unit)? = null,
+    menu: (() -> Unit)? = null,
+    info: Pair<String, String>? = null,
+    actions: @Composable RowScope.() -> Unit = {}
+) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (back != null) IconButton(back) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "رجوع") }
+        else if (menu != null) IconButton(menu) { Icon(Icons.Outlined.Menu, "القائمة") }
+        Text(label, Modifier.weight(1f).padding(horizontal = 4.dp), style = fonts.headlineSmall, maxLines = 1)
+        info?.let { (t, body) -> InfoButton(t, body) }
         actions()
     }
 }
@@ -201,14 +225,16 @@ fun TextStyle.tnum(): TextStyle = copy(fontFeatureSettings = "tnum")
 }
 
 @Composable fun Notice(text:String, detail:String = "", error:Boolean = false) {
-    Column(
-        Modifier.fillMaxWidth().padding(22.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Icon(if(error) Icons.Outlined.ErrorOutline else Icons.Outlined.Info, null, Modifier.size(38.dp), tint = if(error) colors.error else colors.primary)
-        Text(text, style = fonts.titleMedium, textAlign = TextAlign.Center)
-        if(detail.isNotEmpty()) Text(detail, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
+        Icon(if(error) Icons.Outlined.ErrorOutline else Icons.Outlined.Info, null, Modifier.size(22.dp), tint = if(error) colors.error else colors.primary)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(text, style = fonts.titleSmall)
+            if(detail.isNotEmpty()) Text(detail, style = fonts.bodySmall, color = colors.onSurfaceVariant)
+        }
     }
 }
 

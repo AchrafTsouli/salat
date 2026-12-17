@@ -169,58 +169,114 @@ import kotlinx.coroutines.*
 @Composable fun Sound(vm: PreferencesModel, p: Preferences, i: Int) {
     val ctx = LocalContext.current
     val key = "sound$i"
+    var player by remember { mutableStateOf<MediaPlayer?>(null) }
+    var playingSource by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf(false) }
+
+    fun stopPreview() {
+        runCatching { player?.release() }
+        player = null
+        playingSource = null
+    }
+
+    fun playPreview(source: String) {
+        error = false
+        if (playingSource == source && player != null) {
+            stopPreview()
+            return
+        }
+        stopPreview()
+        runCatching {
+            val uri = ctx.adhanUri(source, i)
+            val vol = (p.value("volume$i", "80").toFloatOrNull() ?: 80f).coerceIn(5f, 100f) / 100f
+            val mp = MediaPlayer().apply {
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ALARM)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .build()
+                )
+                setDataSource(ctx, uri)
+                setVolume(vol, vol)
+                setOnCompletionListener {
+                    runCatching { it.release() }
+                    player = null
+                    playingSource = null
+                }
+                setOnErrorListener { it, _, _ ->
+                    runCatching { it.release() }
+                    player = null
+                    playingSource = null
+                    error = true
+                    true
+                }
+                prepareAsync()
+                setOnPreparedListener { it.start() }
+            }
+            player = mp
+            playingSource = source
+        }.onFailure {
+            stopPreview()
+            error = true
+        }
+    }
+
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runCatching {
             ctx.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            vm.save(key, uri.toString())
+            val s = uri.toString()
+            vm.save(key, s)
+            playPreview(s)
         }
     }
-    var player by remember { mutableStateOf<MediaPlayer?>(null) }
-    var error by remember { mutableStateOf(false) }
-    DisposableEffect(Unit) { onDispose { player?.release() } }
+
+    DisposableEffect(Unit) { onDispose { stopPreview() } }
     Page {
         Panel {
             val cur = p.value(key)
             val def = if (i == 0) "fajr_afasy" else "makkah"
             val matchedRaw = if (cur.startsWith("raw:")) adhans.find { "raw:${it.key}" == cur }?.key ?: def else if (cur.isEmpty()) def else null
             adhans.forEach { a ->
+                val src = "raw:${a.key}"
                 val chosen = matchedRaw == a.key
-                Item(Icons.Outlined.Mosque, a.ar, a.credit, click = {
-                    player?.release(); player = null
-                    vm.save(key, "raw:${a.key}")
-                }) { RadioButton(chosen, null) }
+                val isPlaying = playingSource == src
+                Item(
+                    if (isPlaying) Icons.Outlined.GraphicEq else Icons.Outlined.Mosque,
+                    a.ar,
+                    if (isPlaying) "جارٍ الاستماع… (المس للإيقاف)" else a.credit,
+                    click = {
+                        vm.save(key, src)
+                        playPreview(src)
+                    }
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            if (isPlaying) Icons.Outlined.StopCircle else Icons.Outlined.PlayCircle,
+                            if (isPlaying) "إيقاف" else "استماع",
+                            tint = if (isPlaying) colors.primary else colors.onSurfaceVariant
+                        )
+                        RadioButton(chosen, null)
+                    }
+                }
             }
-            Item(Icons.Outlined.Alarm, "نغمة النظام", click = { vm.save(key, "system") }) { RadioButton(cur == "system", null) }
+            val sysPlaying = playingSource == "system"
+            Item(
+                Icons.Outlined.Alarm,
+                "نغمة النظام",
+                if (sysPlaying) "جارٍ الاستماع…" else "",
+                click = {
+                    vm.save(key, "system")
+                    playPreview("system")
+                }
+            ) { RadioButton(cur == "system", null) }
             Item(Icons.Outlined.Folder, "ملف من الهاتف", click = { picker.launch(arrayOf("audio/*")) }) {
                 RadioButton(cur.isNotEmpty() && cur != "system" && !cur.startsWith("raw:"), null)
             }
             RangeSetting(vm, p, "volume$i", "مستوى الصوت", 80, 1, 100, "%")
             Toggle(vm, p, "fade$i", "رفع تدريجي")
         }
-        Action(if (player == null) "استماع" else "إيقاف") {
-            error = false
-            if (player != null) {
-                player?.release()
-                player = null
-            } else runCatching {
-                player?.release()
-                val uri = ctx.adhanUri(p.value(key), i)
-                val vol = (p.value("volume$i", "80").toFloatOrNull() ?: 80f).coerceIn(5f, 100f) / 100f
-                val mp = MediaPlayer().apply {
-                    setAudioAttributes(
-                        AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_ALARM)
-                            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                            .build()
-                    )
-                    setDataSource(ctx, uri)
-                    setVolume(vol, vol)
-                    setOnCompletionListener { it.release(); player = null }
-                    prepare()
-                    start()
-                }
-                player = mp
-            }.onFailure { error = true }
+        if (player != null) {
+            Action("إيقاف المعاينة", soft = true) { stopPreview() }
         }
         if (error) Text("الملف غير متاح", color = colors.error)
     }
@@ -234,9 +290,9 @@ import kotlinx.coroutines.*
     Panel {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("تفعيل المنبهات اليومية", Modifier.weight(1f))
+            InfoButton("المنبهات اليومية", "أوقفه فقط إذا كنت لا تريد تشغيل الأذان من هذا التطبيق.")
             Switch(p.alarmsEnabled(), { vm.save("enabled", it) })
         }
-        Text("أوقفه فقط إذا كنت لا تريد تشغيل الأذان من هذا التطبيق.", style = fonts.bodySmall, color = colors.onSurfaceVariant)
         Toggle(vm, p, "persistent", "إشعار الصلاة القادمة")
         Toggle(vm, p, "adhkar0", "أذكار الصباح بعد الفجر بربع ساعة")
         Toggle(vm, p, "adhkar3", "أذكار المساء بعد العصر بربع ساعة")
