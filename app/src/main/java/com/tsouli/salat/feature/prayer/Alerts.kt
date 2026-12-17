@@ -179,10 +179,14 @@ import kotlinx.coroutines.*
     Page {
         Panel {
             val cur = p.value(key)
-            val def = if (i == 0) "fajr_malmo" else "makkah1"
+            val def = if (i == 0) "fajr_afasy" else "makkah"
+            val matchedRaw = if (cur.startsWith("raw:")) adhans.find { "raw:${it.key}" == cur }?.key ?: def else if (cur.isEmpty()) def else null
             adhans.forEach { a ->
-                val chosen = cur == "raw:${a.key}" || (cur.isEmpty() && a.key == def)
-                Item(Icons.Outlined.Mosque, a.ar, a.credit, click = { vm.save(key, "raw:${a.key}") }) { RadioButton(chosen, null) }
+                val chosen = matchedRaw == a.key
+                Item(Icons.Outlined.Mosque, a.ar, a.credit, click = {
+                    player?.release(); player = null
+                    vm.save(key, "raw:${a.key}")
+                }) { RadioButton(chosen, null) }
             }
             Item(Icons.Outlined.Alarm, "نغمة النظام", click = { vm.save(key, "system") }) { RadioButton(cur == "system", null) }
             Item(Icons.Outlined.Folder, "ملف من الهاتف", click = { picker.launch(arrayOf("audio/*")) }) {

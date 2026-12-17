@@ -6,15 +6,16 @@ This folder used to be `D:\Projects\personal\android-mods\muslim-app`. It is now
 
 ## Next tasks (in order)
 
-1. **Replace field-recorded adhan files with clean studio adhan voices** (awaiting user confirmation before downloading from Internet Archive: Makkah Masjid al-Haram / Ali Ahmed Mullah, Mishary Rashid al-Afasy Fajr, Nasser al-Qatami, Ahmed al-Imadi, Majed al-Hamathani; remove the 7 ambient `.ogg` recordings including `adhan_call.ogg`).
-2. **User action on phone:** grant `USE_FULL_SCREEN_INTENT` ("ملء الشاشة") in Salat → حالة النظام so the adhan and "قم إلى الصلاة" screens appear directly over the lock screen on Android 17.
+1. **User action on phone:** grant `USE_FULL_SCREEN_INTENT` ("ملء الشاشة") in Salat → حالة النظام so the adhan and "قم إلى الصلاة" screens appear directly over the lock screen on Android 17.
+2. Listen to the 7 new studio Adhans in Salat → الصلاة → (any prayer) → صوت الأذان and pick your preferred voice.
 3. Optional: finish manual walkthrough of Library / Location search / Go Pray on unlocked phone.
 
 ## State
 
 - `main` includes all `salat-next` features + Arabic-only RTL + Adhan & Quran fixes (merged 2026-12-17):
   - **Arabic-only RTL:** `tr()`, `Language`, and `localized()` removed; RTL + Noto Sans Arabic forced everywhere (UI, notifications, channels, widgets, Quick Settings tiles, shortcuts, manifest, alarm & Go Pray screens).
-  - **Adhan fixed:**
+  - **Adhan fixed & studio audio bundled:**
+    - Replaced the 7 ambient Wikimedia Commons `.ogg` recordings with 7 clean studio MP3 adhans from Internet Archive (`adhan_makkah`, `adhan_fajr_afasy`, `adhan_afasy`, `adhan_madinah`, `adhan_aqsa`, `adhan_qatami`, `adhan_imadi`; defaults: Fajr = Mishary Alafasy Fajr, others = Makkah Masjid al-Haram).
     - `alarmsEnabled()` now defaults to ON when any prayer has an active alert (`mode != "mute"`) unless explicitly disabled; selecting Adhan/Notification in prayer detail sets `enabled=true`.
     - `AdhanService` now holds `PARTIAL_WAKE_LOCK` (`WAKE_LOCK` permission added), uses `ServiceCompat.startForeground` with `FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK`, requests exclusive alarm audio focus, and uses clear volume on test.
     - Verified on phone: 6 exact `AlarmClock` alarms scheduled in `AlarmManager`, adhan keeps playing with screen off, and stops immediately on Volume Down.

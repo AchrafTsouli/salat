@@ -310,7 +310,7 @@ private suspend fun restoreBackupJson(raw: String, store: androidx.datastore.cor
             Item(Icons.Outlined.AutoAwesome, "أسماء الله الحسنى", "جامع الترمذي · حديث 3507 (Sunnah.com)", click = { openUrl("https://sunnah.com/tirmidhi:3507") })
             Item(Icons.Outlined.AutoStories, "OpenITI", "سيرة ابن هشام والفصول وقصص الأنبياء لابن كثير · CC BY-NC-SA 4.0", click = { openUrl("https://openiti.org") })
             Item(Icons.Outlined.LocalLibrary, "hadith-api (fawazahmed0)", "تسعة كتب حديث بالعربية · Unlicense", click = { openUrl("https://github.com/fawazahmed0/hadith-api") })
-            Item(Icons.Outlined.Mosque, "تسجيلات الأذان", "Wikimedia Commons · " + com.tsouli.salat.scheduling.adhans.joinToString(" · ") { it.credit }, click = { openUrl("https://commons.wikimedia.org/wiki/Category:Adhan") })
+            Item(Icons.Outlined.Mosque, "أصوات الأذان", "Internet Archive · adhan.notifications · Mp3CollectionAdzan", click = { openUrl("https://archive.org/details/adhan.notifications") })
             Item(Icons.Outlined.Headphones, "EveryAyah.com", "تلاوات القرآن (3 قراء ورش + 5 حفص) · استخدام شخصي", click = { openUrl("https://everyayah.com/") })
         }
 

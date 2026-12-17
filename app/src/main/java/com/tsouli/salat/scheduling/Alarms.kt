@@ -52,13 +52,13 @@ private fun Context.event(id: Int, i: Int = 0, kind: String = "prayer", date: St
 data class Adhan(val key: String, val res: Int, val ar: String, val credit: String)
 
 val adhans = listOf(
-    Adhan("makkah1", R.raw.adhan_makkah1, "مكة · المسجد الحرام", "Seyfula Islam · CC BY 3.0"),
-    Adhan("makkah2", R.raw.adhan_makkah2, "مكة · أذان المغرب", "3omar Faruq · CC BY 3.0"),
-    Adhan("casablanca", R.raw.adhan_casablanca, "الدار البيضاء · مسجد الحسن الثاني", "Fraguando · CC BY-SA 4.0"),
-    Adhan("fakhri", R.raw.adhan_fakhri, "صباح فخري (حلب)", "ملكية عامة"),
-    Adhan("azeez", R.raw.adhan_azeez, "عاقب عزيز (قصير)", "Atcovi · CC0"),
-    Adhan("call", R.raw.adhan_call, "محفوظو", "Mahfoudou · CC BY-SA 4.0"),
-    Adhan("fajr_malmo", R.raw.adhan_fajr_malmo, "أذان الفجر (مالمو)", "Islamic Center Malmö · CC BY 3.0"),
+    Adhan("makkah", R.raw.adhan_makkah, "مكة المكرمة · المسجد الحرام", "Internet Archive · Mp3CollectionAdzan"),
+    Adhan("fajr_afasy", R.raw.adhan_fajr_afasy, "أذان الفجر · مشاري راشد العفاسي", "Internet Archive · adhan.notifications"),
+    Adhan("afasy", R.raw.adhan_afasy, "مشاري راشد العفاسي", "Internet Archive · Mp3CollectionAdzan"),
+    Adhan("madinah", R.raw.adhan_madinah, "المدينة المنورة · المسجد النبوي", "Internet Archive · Mp3CollectionAdzan"),
+    Adhan("aqsa", R.raw.adhan_aqsa, "المسجد الأقصى المبارك", "Internet Archive · Mp3CollectionAdzan"),
+    Adhan("qatami", R.raw.adhan_qatami, "ناصر القطامي", "Internet Archive · adhan.notifications"),
+    Adhan("imadi", R.raw.adhan_imadi, "أحمد العمادي", "Internet Archive · adhan.notifications"),
 )
 
 /** "" = default bundled adhan (Fajr one for Fajr), "system" = phone alarm tone, "raw:key" = bundled, else a file URI. */
@@ -66,8 +66,11 @@ fun Context.adhanUri(source: String, i: Int): Uri {
     fun raw(res: Int) = Uri.parse("android.resource://$packageName/$res")
     return when {
         source == "system" -> RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-        source.startsWith("raw:") -> raw((adhans.find { it.key == source.removePrefix("raw:") } ?: adhans[0]).res)
-        source.isEmpty() -> raw(if (i == 0) R.raw.adhan_fajr_malmo else R.raw.adhan_makkah1)
+        source.startsWith("raw:") -> raw(
+            (adhans.find { it.key == source.removePrefix("raw:") }
+                ?: if (i == 0) adhans[1] else adhans[0]).res
+        )
+        source.isEmpty() -> raw(if (i == 0) R.raw.adhan_fajr_afasy else R.raw.adhan_makkah)
         else -> Uri.parse(source)
     }
 }
