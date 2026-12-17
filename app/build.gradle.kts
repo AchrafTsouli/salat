@@ -15,7 +15,7 @@ android {
         versionCode = 1
         versionName = "1.0"
     }
-    signingConfigs.getByName("debug") { storeFile = rootProject.file("../debug.keystore") }
+    signingConfigs.getByName("debug") { storeFile = rootProject.file("debug.keystore") }
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName("debug")
