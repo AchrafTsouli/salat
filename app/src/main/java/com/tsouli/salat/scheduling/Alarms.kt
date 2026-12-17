@@ -36,6 +36,8 @@ fun Context.open(id: Int, action: String = "open", route: String = "") = Pending
     FLAGS
 )
 
+internal fun Context.liveNotifIntent(): PendingIntent = event(LivePrayerNotif.ALARM_ID, 0, "live_notif")
+
 private fun Context.event(id: Int, i: Int = 0, kind: String = "prayer", date: String = "") = PendingIntent.getBroadcast(
     this,
     id,
@@ -195,9 +197,7 @@ object Planner {
         val now = Instant.now()
         val schedule = p.schedule()
         val events = schedule.period(now)
-        val next = events.first { it.second.toInstant() > now }
-        if (p.value("persistent") == "true") ctx.notice(903, prayerLabel(next.first), next.second.hm(), true)
-        else ctx.getSystemService(NotificationManager::class.java).cancel(903)
+        LivePrayerNotif.update(ctx, p, now)
         val enabled = p.alarmsEnabled() && ctx.canRing()
         val used = mutableSetOf<Int>()
         if (enabled) for ((i, time) in events) {
@@ -245,6 +245,11 @@ class AlarmReceiver : BroadcastReceiver() {
                 val test = id == TEST && kind == "test"
                 if (test) ctx.getSystemService(AlarmManager::class.java).cancel(ctx.event(TEST))
                 if (kind == "restore" || kind == "unmute") Silence.restore(ctx)
+                if (kind == "live_notif") {
+                    LivePrayerNotif.update(ctx, p)
+                    com.tsouli.salat.widget.refreshWidget(ctx)
+                    return@launch
+                }
                 if (test || p.alarmsEnabled() || kind == "mark" || kind == "later") {
                     val label = prayerLabel(i)
                     when (kind) {
@@ -374,7 +379,7 @@ class AdhanService : Service() {
         val initialTitle = if (test) "أذان · تجربة" else prayerLabel(i)
         val builder = NotificationCompat.Builder(this, "Adhan")
             .setCategory(NotificationCompat.CATEGORY_ALARM)
-            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setSmallIcon(R.drawable.ic_notif_mosque)
             .setOngoing(true)
             .setContentIntent(open)
             .setFullScreenIntent(open, true)
