@@ -174,33 +174,72 @@ fun Context.placePrefs(lat: Double, lon: Double, kind: String, p: Preferences, k
     DisposableEffect(requestId) {
         val lm = ctx.getSystemService(LocationManager::class.java)
         val handler = Handler(Looper.getMainLooper())
-        val listener = object : LocationListener {
-            override fun onLocationChanged(loc: Location) {
-                lm.removeUpdates(this)
-                handler.removeCallbacksAndMessages(null)
-                val origin = p.schedule().place
-                if (!auto || origin.direction(loc.latitude, loc.longitude).km > 8) {
-                    gpsScope.launch {
-                        vm.update(withContext(Dispatchers.IO) { ctx.placePrefs(loc.latitude, loc.longitude, "gps", p) })
-                    }
+        var resolved = false
+        val activeListeners = mutableListOf<LocationListener>()
+        fun cleanup() {
+            handler.removeCallbacksAndMessages(null)
+            activeListeners.forEach { runCatching { lm.removeUpdates(it) } }
+            activeListeners.clear()
+        }
+        fun accept(loc: Location) {
+            if (resolved) return
+            resolved = true
+            cleanup()
+            val origin = p.schedule().place
+            if (!auto || origin.direction(loc.latitude, loc.longitude).km > 8) {
+                gpsScope.launch {
+                    vm.update(withContext(Dispatchers.IO) { ctx.placePrefs(loc.latitude, loc.longitude, "gps", p) })
                 }
-                state = 4
             }
-            override fun onProviderDisabled(provider: String) {}
-            override fun onProviderEnabled(provider: String) {}
-            @Deprecated("Deprecated in API 29")
-            override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+            state = 4
         }
         if (requestId > 0 && ctx.gpsAllowed()) {
             state = 1
             runCatching {
-                val provider = if (ctx.allowed(ACCESS_FINE_LOCATION) && lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) LocationManager.GPS_PROVIDER else LocationManager.NETWORK_PROVIDER
-                require(lm.isProviderEnabled(provider))
-                lm.requestLocationUpdates(provider, 0L, 0f, listener, Looper.getMainLooper())
-                handler.postDelayed({ lm.removeUpdates(listener); state = 3 }, 30000)
-            }.onFailure { state = 3 }
+                val candidates = buildList {
+                    if (Build.VERSION.SDK_INT >= 31 && lm.allProviders.contains(LocationManager.FUSED_PROVIDER)) add(LocationManager.FUSED_PROVIDER)
+                    if (lm.allProviders.contains(LocationManager.NETWORK_PROVIDER)) add(LocationManager.NETWORK_PROVIDER)
+                    if (ctx.allowed(ACCESS_FINE_LOCATION) && lm.allProviders.contains(LocationManager.GPS_PROVIDER)) add(LocationManager.GPS_PROVIDER)
+                }.filter { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) }
+
+                // Instant last-known location if recent (< 30 min) so indoors never hangs.
+                val bestLast = candidates
+                    .mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }
+                    .maxByOrNull { it.time }
+                if (bestLast != null && System.currentTimeMillis() - bestLast.time < 30 * 60 * 1000L) {
+                    accept(bestLast)
+                } else {
+                    require(candidates.isNotEmpty())
+                    candidates.forEach { prov ->
+                        val l = object : LocationListener {
+                            override fun onLocationChanged(loc: Location) { accept(loc) }
+                            override fun onProviderDisabled(provider: String) {}
+                            override fun onProviderEnabled(provider: String) {}
+                            @Deprecated("Deprecated in API 29")
+                            override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+                        }
+                        runCatching {
+                            lm.requestLocationUpdates(prov, 0L, 0f, l, Looper.getMainLooper())
+                            activeListeners.add(l)
+                        }
+                    }
+                    require(activeListeners.isNotEmpty())
+                    handler.postDelayed({
+                        if (!resolved) {
+                            if (bestLast != null) accept(bestLast)
+                            else {
+                                cleanup()
+                                state = 3
+                            }
+                        }
+                    }, 12000)
+                }
+            }.onFailure {
+                cleanup()
+                state = 3
+            }
         }
-        onDispose { handler.removeCallbacksAndMessages(null); lm.removeUpdates(listener) }
+        onDispose { cleanup() }
     }
     if (!auto) {
         Action("استخدام موقعي") {
