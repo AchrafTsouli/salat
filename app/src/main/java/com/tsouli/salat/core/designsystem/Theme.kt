@@ -12,7 +12,7 @@ import com.tsouli.salat.R
 import java.util.Locale
 import java.text.NumberFormat
 
-val Language = staticCompositionLocalOf { "fr" }
+val ArabicLocale: Locale = Locale.forLanguageTag("ar-MA-u-nu-latn")
 
 /** Semantic design-system extras (neutral track, warm gold badges, soft danger). */
 data class SalatExtras(
@@ -39,14 +39,11 @@ val LocalSalatExtras = staticCompositionLocalOf {
 
 val extras @Composable get() = LocalSalatExtras.current
 
-@Composable fun tr(fr:String,ar:String,en:String)=when(Language.current){"ar"->ar;"en"->en;else->fr}
-@Composable fun amount(value:Number,fr:String="",ar:String=fr,en:String=fr):String {
-    val lang=Language.current
-    val fmt=NumberFormat.getNumberInstance(Locale.forLanguageTag(if(lang=="ar") "ar-MA-u-nu-latn" else lang))
-    fmt.maximumFractionDigits=1
-    if(lang=="ar" && fmt is java.text.DecimalFormat)fmt.decimalFormatSymbols=fmt.decimalFormatSymbols.apply{groupingSeparator=160.toChar()}
-    val unit=tr(fr,ar,en)
-    return "\u2066"+fmt.format(value)+(if(unit.isBlank()) "" else "\u00A0"+unit)+"\u2069"
+fun amount(value:Number, unit:String=""):String {
+    val fmt = NumberFormat.getNumberInstance(ArabicLocale)
+    fmt.maximumFractionDigits = 1
+    if(fmt is java.text.DecimalFormat) fmt.decimalFormatSymbols = fmt.decimalFormatSymbols.apply { groupingSeparator = 160.toChar() }
+    return "\u2066" + fmt.format(value) + (if(unit.isBlank()) "" else "\u00A0" + unit) + "\u2069"
 }
 
 data class AccentPalette(
@@ -119,13 +116,11 @@ val OledNight = Night.copy(
 )
 
 @Composable fun SalatTheme(
-    lang:String,
     theme:String,
     accent:String="emerald",
     scale:Float=1f,
     content:@Composable ()->Unit
 ) {
-    val rtl = lang == "ar"
     val oled = theme == "oled"
     val dark = when(theme) { "dark", "oled" -> true; "light" -> false; else -> isSystemInDarkTheme() }
     val palette = AccentPalettes.find { it.id == accent } ?: AccentPalettes.first()
@@ -166,10 +161,10 @@ val OledNight = Night.copy(
         )
     }
     val clampedScale = scale.coerceIn(0.85f, 1.3f)
-    val type = remember(rtl, clampedScale) {
+    val type = remember(clampedScale) {
         val face = FontFamily(
-            Font(if(rtl) R.font.noto_500 else R.font.manrope_500),
-            Font(if(rtl) R.font.noto_700 else R.font.manrope_700, FontWeight.Bold)
+            Font(R.font.noto_500),
+            Font(R.font.noto_700, FontWeight.Bold)
         )
         fun style(n:Int, bold:Boolean = false) = androidx.compose.ui.text.TextStyle(
             fontFamily = face,
@@ -192,9 +187,8 @@ val OledNight = Night.copy(
         )
     }
     CompositionLocalProvider(
-        Language provides lang,
         LocalSalatExtras provides extraTokens,
-        LocalLayoutDirection provides if(rtl) LayoutDirection.Rtl else LayoutDirection.Ltr
+        LocalLayoutDirection provides LayoutDirection.Rtl
     ) {
         MaterialTheme(
             colorScheme = scheme,

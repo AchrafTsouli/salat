@@ -8,9 +8,10 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
     <uses-permission android:name="android.permission.INTERNET"/>
-    <application android:name=".Salat" android:allowBackup="false" android:label="Salat"
+    <application android:name=".Salat" android:allowBackup="false" android:label="صلاة"
         android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round"
         android:theme="@android:style/Theme.Material.Light.NoActionBar" android:supportsRtl="true">
         <provider android:name="androidx.core.content.FileProvider" android:authorities="com.tsouli.salat.files" android:exported="false" android:grantUriPermissions="true">
@@ -18,28 +19,28 @@
         </provider>
         <provider android:name=".integration.NextPrayer" android:authorities="com.tsouli.salat.prayer"
             android:exported="true" android:grantUriPermissions="false"/>
-        <receiver android:name=".widget.NextReceiver" android:exported="true" android:label="Salat">
+        <receiver android:name=".widget.NextReceiver" android:exported="true" android:label="صلاة">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/next"/>
         </receiver>
-        <receiver android:name=".widget.TasbihReceiver" android:exported="true" android:label="Salat · Tasbih">
+        <receiver android:name=".widget.TasbihReceiver" android:exported="true" android:label="صلاة · التسبيح">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/tasbih_widget"/>
         </receiver>
-        <receiver android:name=".widget.TodayReceiver" android:exported="true" android:label="Salat · Horaires">
+        <receiver android:name=".widget.TodayReceiver" android:exported="true" android:label="صلاة · المواقيت">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/today_widget"/>
         </receiver>
-        <receiver android:name=".widget.VerseReceiver" android:exported="true" android:label="Salat · Verset">
+        <receiver android:name=".widget.VerseReceiver" android:exported="true" android:label="صلاة · آية اليوم">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/verse_widget"/>
         </receiver>
-        <service android:name=".widget.TasbihTile" android:label="Tasbih"
+        <service android:name=".widget.TasbihTile" android:label="التسبيح"
             android:icon="@android:drawable/ic_input_add"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter>
         </service>
-        <service android:name=".widget.NextPrayerTile" android:label="Salat"
+        <service android:name=".widget.NextPrayerTile" android:label="صلاة"
             android:icon="@android:drawable/ic_lock_idle_alarm"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter>
@@ -66,9 +67,3 @@
         </activity>
     </application>
 </manifest>
-
-
-
-
-
-

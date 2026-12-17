@@ -114,8 +114,7 @@ class NextWidget : GlanceAppWidget() {
             4 -> Sky.MAGHRIB
             else -> Sky.ISHA
         }
-        val rtl = p.value("language") == "ar"
-        val bgBitmap = renderMosqueSkyBitmap(sky, rtl)
+        val bgBitmap = renderMosqueSkyBitmap(sky, rtl = true)
 
         provideContent {
             val large = LocalSize.current.width >= 240.dp
@@ -137,17 +136,17 @@ class NextWidget : GlanceAppWidget() {
                 ) {
                     if (large) {
                         Text(
-                            p.localized("Prochaine prière", "الصلاة القادمة", "Next prayer"),
+                            "الصلاة القادمة",
                             style = TextStyle(color = white, fontSize = 13.sp)
                         )
                     }
                     Text(
-                        p.prayerLabel(next.first) + "  " + next.second.hm(),
+                        prayerLabel(next.first) + "  " + next.second.hm(),
                         style = TextStyle(color = white, fontSize = if (large) 24.sp else 16.sp, fontWeight = FontWeight.Bold)
                     )
                     if (large) {
                         Text(
-                            if (rtl) schedule.place.arabic else schedule.place.name,
+                            schedule.place.arabic,
                             style = TextStyle(color = white, fontSize = 12.sp)
                         )
                     }

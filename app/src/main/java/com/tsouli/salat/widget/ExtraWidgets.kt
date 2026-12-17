@@ -32,7 +32,7 @@ class TodayWidget : GlanceAppWidget() {
         val today = now.atZone(schedule.place.zoneAt(LocalDate.now())).toLocalDate()
         val times = schedule.times(today)
         val next = schedule.period(now).first { it.second.toInstant() > now }
-        val cityLabel = if (p.value("language") == "ar") schedule.place.arabic else schedule.place.name
+        val cityLabel = schedule.place.arabic
 
         provideContent {
             val bg = ColorProvider(Color(0xFF0C2223))
@@ -65,7 +65,7 @@ class TodayWidget : GlanceAppWidget() {
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
-                                p.prayerLabel(i).take(4),
+                                shortPrayerName(i),
                                 style = TextStyle(color = if (active) white else muted, fontSize = 10.sp)
                             )
                             Text(
@@ -112,7 +112,7 @@ class VerseWidget : GlanceAppWidget() {
             ) {
                 Row(GlanceModifier.fillMaxWidth()) {
                     Text(
-                        p.localized("Verset du jour", "آية اليوم", "Daily verse"),
+                        "آية اليوم",
                         GlanceModifier.defaultWeight(),
                         style = TextStyle(color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     )
@@ -125,7 +125,7 @@ class VerseWidget : GlanceAppWidget() {
                     maxLines = 3
                 )
                 Spacer(GlanceModifier.height(4.dp))
-                Text("© Tanzil Project · tanzil.net", style = TextStyle(color = muted, fontSize = 10.sp))
+                Text("مشروع تنزيل · tanzil.net", style = TextStyle(color = muted, fontSize = 10.sp))
             }
         }
     }

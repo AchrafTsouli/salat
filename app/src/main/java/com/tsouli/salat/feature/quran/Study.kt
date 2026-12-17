@@ -1,36 +1,34 @@
 package com.tsouli.salat.feature
 
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.*
+import androidx.datastore.preferences.core.Preferences
 import com.tsouli.salat.*
 import com.tsouli.salat.core.database.*
 import com.tsouli.salat.core.datastore.*
 import com.tsouli.salat.core.designsystem.*
-import androidx.datastore.preferences.core.Preferences
 import java.time.*
 import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
-import java.util.Locale
-import kotlinx.coroutines.*
 import kotlin.math.ceil
-import androidx.compose.runtime.*
-import androidx.compose.foundation.*
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.*
-import androidx.compose.material3.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
-import androidx.compose.ui.*
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.*
+import kotlinx.coroutines.*
 
-// 3.11 Khatm Plan + Reading Statistics (B11 & B12)
-@Composable fun KhatmScreen(vm:PreferencesModel, p:Preferences, go:(String)->Unit) {
+// Khatm Plan + Reading Statistics
+@Composable fun KhatmScreen(vm: PreferencesModel, p: Preferences, go: (String) -> Unit) {
     val today = LocalDate.now()
     val plan by remember { vm.db.khatm().plan() }.collectAsState(null)
     val readingLogs by remember { vm.db.quranUser().readingLogs() }.collectAsState(emptyList())
     val scope = rememberCoroutineScope()
-    val locale = Locale.forLanguageTag(Language.current)
 
-    // Reading stats (last 7 days + streak)
     val pagesByDate = remember(readingLogs) { readingLogs.groupBy { it.date }.mapValues { it.value.size } }
     val last7 = remember(today) { (0L..6L).map { today.minusDays(6 - it) } }
     val weekPages = last7.sumOf { pagesByDate[it.toString()] ?: 0 }
@@ -54,21 +52,21 @@ import androidx.compose.ui.unit.*
             val endDate = today.plusDays((durationDays - 1).toLong())
             val pagesPerDay = ceil(604.0 / durationDays.coerceAtLeast(1)).toInt()
             Panel {
-                Text(tr("Créer un plan de khatm","إنشاء خطة ختم","Create a Khatm plan"), style = fonts.titleLarge)
+                Text("إنشاء خطة ختم", style = fonts.titleLarge)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(15, 30, 60, 90).forEach { d ->
-                        FilterChip(durationDays == d, { durationDays = d }, { Text(amount(d, "j", "ي", "d")) })
+                        FilterChip(durationDays == d, { durationDays = d }, { Text(amount(d, "ي")) })
                     }
                 }
-                PairLine(tr("Durée","المدة","Duration"), amount(durationDays, "jours", "يوماً", "days"))
+                PairLine("المدة", amount(durationDays, "يوماً"))
                 Slider(durationDays.toFloat(), { durationDays = it.toInt() }, valueRange = 7f..180f)
-                PairLine(tr("Date de fin","تاريخ الختم","End date"), endDate.pretty())
-                PairLine(tr("Rythme","الورد اليومي","Daily pace"), amount(pagesPerDay, "pages/j", "صفحة/يوم", "pages/d"))
+                PairLine("تاريخ الختم", endDate.pretty())
+                PairLine("الورد اليومي", amount(pagesPerDay, "صفحة/يوم"))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(tr("Rappel quotidien","تذكير يومي","Daily reminder"), Modifier.weight(1f))
+                    Text("تذكير يومي", Modifier.weight(1f))
                     Switch(reminderOn, { reminderOn = it })
                 }
-                Action(tr("Créer le plan","إنشاء الخطة","Create plan")) {
+                Action("إنشاء الخطة") {
                     scope.launch {
                         vm.db.khatm().save(KhatmPlan(1, today.toString(), endDate.toString(), 0, reminderOn))
                         vm.save("khatmReminder", reminderOn)
@@ -89,32 +87,28 @@ import androidx.compose.ui.unit.*
             val nextTo = (current + pagesPerDay).coerceAtMost(604)
 
             Hero(if (finished) Sky.DOHR else Sky.ASR) {
-                Text(
-                    if (finished) tr("Khatm terminé","تم الختم","Khatm completed")
-                    else tr("Pages lues","صفحات مقروءة","Pages read"),
-                    style = fonts.labelMedium
-                )
+                Text(if (finished) "تم الختم" else "صفحات مقروءة", style = fonts.labelMedium)
                 Text("\u2066$current / 604\u2069", style = fonts.headlineLarge.copy(fontSize = 38.sp))
                 LinearProgressIndicator({ current / 604f }, Modifier.fillMaxWidth(), color = androidx.compose.ui.graphics.Color.White, trackColor = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.25f))
                 if (behind > 0 && !finished) {
-                    Pill(tr("Retard de $behind pages","تأخير $behind صفحة","$behind pages behind"), true)
+                    Pill("تأخير $behind صفحة", true)
                 }
             }
 
             if (finished) {
-                Action(tr("Nouveau plan","خطة جديدة","New plan")) {
+                Action("خطة جديدة") {
                     scope.launch { vm.db.khatm().clear() }
                 }
             } else {
                 Panel {
-                    Text(tr("Lecture du jour","ورد اليوم","Today’s reading"), style = fonts.titleMedium)
-                    PairLine(tr("Pages","الصفحات","Pages"), "\u2066$nextFrom – $nextTo\u2069")
-                    PairLine(tr("Échéance","تاريخ الختم","Target date"), end.pretty())
-                    Toggle(vm, p, "khatmReminder", tr("Rappel quotidien (20:30)","تذكير يومي (20:30)","Daily reminder (20:30)"))
-                    Action(tr("Lire maintenant (page $nextFrom)","اقرأ الآن (صفحة $nextFrom)","Read now (page $nextFrom)")) {
+                    Text("ورد اليوم", style = fonts.titleMedium)
+                    PairLine("الصفحات", "\u2066$nextFrom – $nextTo\u2069")
+                    PairLine("تاريخ الختم", end.pretty())
+                    Toggle(vm, p, "khatmReminder", "تذكير يومي (بعد العشاء)")
+                    Action("اقرأ الآن (صفحة $nextFrom)") {
                         go("page$nextFrom")
                     }
-                    Action(tr("Valider la lecture du jour (+$pagesPerDay p.)","تسجيل ورد اليوم (+$pagesPerDay ص)","Mark today’s portion (+$pagesPerDay p.)"), soft = true) {
+                    Action("تسجيل ورد اليوم (+$pagesPerDay ص)", soft = true) {
                         scope.launch {
                             for (pg in nextFrom..nextTo) {
                                 vm.db.quranUser().saveReadingLog(ReadingLog(today.toString(), pg))
@@ -123,14 +117,13 @@ import androidx.compose.ui.unit.*
                         }
                     }
                 }
-                Action(tr("Supprimer le plan","حذف الخطة","Delete plan"), danger = true) {
+                Action("حذف الخطة", danger = true) {
                     scope.launch { vm.db.khatm().clear() }
                 }
             }
         }
 
-        // B12 Reading Statistics
-        Text(tr("Statistiques de lecture","إحصائيات القراءة","Reading statistics"), style = fonts.titleMedium)
+        Text("إحصائيات القراءة", style = fonts.titleMedium)
         Panel {
             Row(
                 Modifier.fillMaxWidth().height(130.dp),
@@ -151,27 +144,28 @@ import androidx.compose.ui.unit.*
                                     RoundedCornerShape(7.dp)
                                 )
                         )
-                        Text(d.dayOfWeek.getDisplayName(TextStyle.NARROW, locale), style = fonts.labelSmall, color = colors.onSurfaceVariant)
+                        Text(d.dayOfWeek.getDisplayName(TextStyle.NARROW, ArabicLocale), style = fonts.labelSmall, color = colors.onSurfaceVariant)
                     }
                 }
             }
-            PairLine(tr("Pages lues (7 jours)","صفحات مقروءة (7 أيام)","Pages read (7 days)"), amount(weekPages))
-            PairLine(tr("Série de lecture","أيام متتالية","Reading streak"), amount(readingStreak, "j", "ي", "d"))
+            PairLine("صفحات مقروءة (7 أيام)", amount(weekPages))
+            PairLine("أيام متتالية", amount(readingStreak, "ي"))
         }
         val last30Pages = remember(pagesByDate, today) {
             (0L..29L).map { i -> pagesByDate[today.minusDays(29 - i).toString()] ?: 0 }
         }
         ActivityHeatmap(
-            title = tr("Régularité de lecture · 30 jours","انتظام القراءة · 30 يوماً","Reading consistency · 30 days"),
+            title = "انتظام القراءة · آخر 30 يوماً",
             values = last30Pages,
             maxPerDay = 20
         )
     }
 }
 
-// 3.12 Memorization (Hifz) with word-by-word reveal and spaced repetition
-@Composable fun HifzScreen(vm:PreferencesModel) {
+// Memorization (Hifz) with word-by-word reveal and spaced repetition (respects current riwaya)
+@Composable fun HifzScreen(vm: PreferencesModel, p: Preferences) {
     val today = LocalDate.now()
+    val riwaya = p.riwaya()
     val items by remember { vm.db.hifz().allFlow() }.collectAsState(emptyList())
     val due = remember(items, today) { items.filter { it.nextReview <= today.toString() } }
     val scope = rememberCoroutineScope()
@@ -183,11 +177,13 @@ import androidx.compose.ui.unit.*
     var addFrom by remember { mutableStateOf("1") }
     var addTo by remember { mutableStateOf("7") }
 
-    val loaded by produceState(false) {
-        withContext(Dispatchers.IO) { vm.book.index; vm.book.all }
+    val loaded by produceState(false, riwaya) {
+        withContext(Dispatchers.IO) { vm.book.surahs(riwaya); vm.book.versesAll(riwaya) }
         value = true
     }
-    if (!loaded) { CircularProgressIndicator(); return }
+    if (!loaded) { Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }; return }
+    val all = remember(riwaya) { vm.book.versesAll(riwaya) }
+    val surahs = remember(riwaya) { vm.book.surahs(riwaya) }
 
     Page {
         if (due.isEmpty()) {
@@ -199,28 +195,27 @@ import androidx.compose.ui.unit.*
                 ) {
                     Icon(Icons.Outlined.CheckCircle, null, Modifier.size(48.dp), tint = colors.primary)
                     Text(
-                        if (items.isEmpty()) tr("Aucun verset en mémorisation","لا آيات للحفظ بعد","No verses in Hifz yet")
-                        else tr("Révisions terminées","اكتملت المراجعة","Reviews complete"),
+                        if (items.isEmpty()) "لا آيات للحفظ بعد" else "اكتملت المراجعة",
                         style = fonts.headlineMedium,
                         textAlign = TextAlign.Center
                     )
                     Text(
-                        if (items.isEmpty()) tr("Ajoutez une sourate ou des versets ci-dessous pour commencer.","أضف سورة أو آيات أدناه للبدء.","Add a surah or verses below to start.")
-                        else tr("Revenez demain pour la prochaine révision planifiée.","عُد غداً للمراجعة المجدولة التالية.","Come back tomorrow for your next scheduled review."),
+                        if (items.isEmpty()) "أضف سورة أو آيات أدناه للبدء." else "عُد غداً للمراجعة المجدولة التالية.",
                         color = colors.onSurfaceVariant,
                         textAlign = TextAlign.Center
                     )
                     if (items.isNotEmpty()) {
-                        Pill(amount(items.size, "versets suivis", "آية محفوظة", "verses tracked"))
+                        Pill(amount(items.size, "آية محفوظة"))
                     }
                 }
             }
         } else {
             val safeIdx = index.coerceIn(0, due.lastIndex)
             val current = due[safeIdx]
-            val verse = vm.book.all[(current.verseId - 1).coerceIn(0, 6235)]
-            val surah = vm.book.index[verse.s - 1]
-            val words = remember(verse.id) { verse.text.split(Regex("\\s+")).filter { it.isNotBlank() } }
+            val verse = all.firstOrNull { it.s == current.surah && it.n == current.ayah }
+                ?: all[(current.verseId - 1).coerceIn(0, all.lastIndex)]
+            val surah = surahs[(verse.s - 1).coerceIn(0, surahs.lastIndex)]
+            val words = remember(verse.id, riwaya) { verse.text.split(Regex("\\s+")).filter { it.isNotBlank() } }
             val shownText = if (!hidden) {
                 verse.text
             } else {
@@ -228,49 +223,45 @@ import androidx.compose.ui.unit.*
             }
 
             Panel {
-                PairLine(tr("Révision du jour","مراجعة اليوم","Today’s review"), "\u2066${safeIdx + 1} / ${due.size}\u2069")
+                PairLine("مراجعة اليوم", "\u2066${safeIdx + 1} / ${due.size}\u2069")
                 LinearProgressIndicator({ (safeIdx + 1).toFloat() / due.size.coerceAtLeast(1) }, Modifier.fillMaxWidth())
             }
 
             Panel {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Pill("${surah.latin} · ${verse.ref}")
+                    Pill("${surah.name} · ${verse.ref}")
                     Spacer(Modifier.weight(1f))
-                    Pill(tr("Niv. ${current.level}","مستوى ${current.level}","Lvl ${current.level}"), true)
+                    Pill("مستوى ${current.level}", true)
                 }
                 Spacer(Modifier.height(10.dp))
-                Hafs(shownText, 30)
-                val hifzCtx = androidx.compose.ui.platform.LocalContext.current
-                val prefs = vm.preferences.collectAsState().value
+                QuranText(shownText, 30, riwaya = riwaya)
+                val hifzCtx = LocalContext.current
                 TextButton({
-                    val loops = prefs?.value("hifzLoops", "5")?.toIntOrNull() ?: 5
-                    // Hifz text is Hafs, so a Hafs reciter is used (voice 3 when Warsh is the reading riwaya).
-                    val voice = prefs?.let { if(it.riwaya() == "hafs") it.voice() else 3 } ?: 3
-                    Audio.command(hifzCtx, "play", verse.id, voice, verse.id, loops, 2, "hafs")
+                    val loops = p.value("hifzLoops", "5").toIntOrNull() ?: 5
+                    Audio.command(hifzCtx, "play", verse.id, p.voice(), verse.id, loops, 2, riwaya)
                 }) {
                     Icon(Icons.Outlined.Headphones, null); Spacer(Modifier.width(6.dp))
-                    Text(tr("Écouter l’ayah en boucle","استمع للآية مكررة","Listen on repeat"))
+                    Text("استمع للآية مكررة")
                 }
                 Spacer(Modifier.height(10.dp))
                 if (hidden && revealedWords < words.size) {
-                    Action(tr("Révéler le mot suivant","إظهار الكلمة التالية","Reveal next word")) {
+                    Action("إظهار الكلمة التالية") {
                         revealedWords = (revealedWords + 1).coerceAtMost(words.size)
                         if (revealedWords >= words.size) hidden = false
                     }
-                    Action(tr("Tout révéler","إظهار الآية كاملة","Reveal full verse"), soft = true) {
+                    Action("إظهار الآية كاملة", soft = true) {
                         hidden = false
                         revealedWords = words.size
                     }
                 } else {
-                    Action(tr("Masquer les mots","إخفاء الكلمات","Hide words"), soft = true) {
+                    Action("إخفاء الكلمات", soft = true) {
                         hidden = true
                         revealedWords = 0
                     }
                 }
 
-                // Spaced repetition review grade
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    fun grade(nextLevel:Int, daysAhead:Long) {
+                    fun grade(nextLevel: Int, daysAhead: Long) {
                         scope.launch {
                             vm.db.hifz().save(current.copy(level = nextLevel, nextReview = today.plusDays(daysAhead).toString()))
                             hidden = true
@@ -279,12 +270,12 @@ import androidx.compose.ui.unit.*
                         }
                     }
                     Box(Modifier.weight(1f)) {
-                        Action(tr("À revoir","إعادة","Again"), danger = true) { grade(0, 1) }
+                        Action("إعادة", danger = true) { grade(0, 1) }
                     }
                     Box(Modifier.weight(1f)) {
                         val nl = (current.level + 1).coerceAtMost(5)
                         val days = listOf(1L, 2L, 4L, 7L, 14L, 30L)[nl]
-                        Action(tr("Bien (+${days}j)","جيد (+${days}ي)","Good (+${days}d)")) { grade(nl, days) }
+                        Action("جيد (+${days}ي)") { grade(nl, days) }
                     }
                 }
                 TextButton({
@@ -293,45 +284,42 @@ import androidx.compose.ui.unit.*
                         hidden = true; revealedWords = 0; index = 0
                     }
                 }) {
-                    Text(tr("Retirer de la mémorisation","إزالة من الحفظ","Remove from Hifz"))
+                    Text("إزالة من الحفظ")
                 }
             }
         }
 
-        // Continue memorizing from the "Hifz" checkpoint: the next 5 ayat after it.
-        val prefsNow = vm.preferences.collectAsState().value
-        prefsNow?.checkpoints()?.firstOrNull { it.first == "Hifz" || it.first == "الحفظ" }?.let { (cpName, cpId) ->
-            val start = vm.book.all.getOrNull(cpId - 1)
-            if(start != null) Panel {
-                Text(tr("Point « Hifz » : ${start.ref}","نقطة «الحفظ»: ${start.ref}","“Hifz” checkpoint: ${start.ref}"), style = fonts.titleSmall)
-                Action(tr("Ajouter les 5 ayat suivantes","أضف الآيات الخمس التالية","Add the next 5 ayat"), soft = true) {
+        p.checkpoints().firstOrNull { it.first == "الحفظ" || it.first == "Hifz" }?.let { (cpName, cpId) ->
+            val start = all.getOrNull(cpId - 1)
+            if (start != null) Panel {
+                Text("نقطة «الحفظ»: ${start.ref}", style = fonts.titleSmall)
+                Action("أضف الآيات الخمس التالية", soft = true) {
                     scope.launch {
-                        val next = vm.book.all.drop(cpId - 1).take(5)
+                        val next = all.drop(cpId - 1).take(5)
                         next.forEach { v -> vm.db.hifz().save(HifzItem(v.id, v.s, v.n, 0, today.toString())) }
-                        next.lastOrNull()?.let { vm.saveCheckpoint(cpName, (it.id + 1).coerceAtMost(vm.book.all.size)) }
+                        next.lastOrNull()?.let { vm.saveCheckpoint(cpName, (it.id + 1).coerceAtMost(all.size)) }
                     }
                 }
             }
         }
 
-        // Add verses to memorization
         Panel {
-            Text(tr("Ajouter des versets à mémoriser","إضافة آيات للحفظ","Add verses to memorize"), style = fonts.titleMedium)
+            Text("إضافة آيات للحفظ", style = fonts.titleMedium)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(addSurah, { addSurah = it.filter(Char::isDigit).take(3) }, Modifier.weight(1f), label = { Text(tr("Sourate","السورة","Surah")) }, singleLine = true)
-                OutlinedTextField(addFrom, { addFrom = it.filter(Char::isDigit).take(3) }, Modifier.weight(1f), label = { Text(tr("De","من","From")) }, singleLine = true)
-                OutlinedTextField(addTo, { addTo = it.filter(Char::isDigit).take(3) }, Modifier.weight(1f), label = { Text(tr("À","إلى","To")) }, singleLine = true)
+                OutlinedTextField(addSurah, { addSurah = it.filter(Char::isDigit).take(3) }, Modifier.weight(1f), label = { Text("السورة") }, singleLine = true)
+                OutlinedTextField(addFrom, { addFrom = it.filter(Char::isDigit).take(3) }, Modifier.weight(1f), label = { Text("من") }, singleLine = true)
+                OutlinedTextField(addTo, { addTo = it.filter(Char::isDigit).take(3) }, Modifier.weight(1f), label = { Text("إلى") }, singleLine = true)
             }
             val sNum = addSurah.toIntOrNull()
-            val sObj = vm.book.index.firstOrNull { it.id == sNum }
+            val sObj = surahs.firstOrNull { it.id == sNum }
             if (sObj != null) {
-                Text("${sObj.latin} · ${sObj.name} (${sObj.count})", style = fonts.bodySmall, color = colors.onSurfaceVariant)
+                Text("${sObj.name} (${sObj.count} آية)", style = fonts.bodySmall, color = colors.onSurfaceVariant)
             }
-            Action(tr("Ajouter à la révision","إضافة للمراجعة","Add to Hifz"), soft = true) {
+            Action("إضافة للمراجعة", soft = true) {
                 val sn = addSurah.toIntOrNull() ?: return@Action
                 val f = addFrom.toIntOrNull() ?: 1
                 val t = addTo.toIntOrNull() ?: f
-                val matched = vm.book.all.filter { it.s == sn && it.n in f..t }.take(50)
+                val matched = all.filter { it.s == sn && it.n in f..t }.take(50)
                 scope.launch {
                     matched.forEach { v ->
                         vm.db.hifz().save(HifzItem(v.id, v.s, v.n, 0, today.toString()))

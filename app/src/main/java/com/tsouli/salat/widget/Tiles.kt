@@ -35,7 +35,7 @@ class TasbihTile : TileService() {
         withContext(Dispatchers.Main) {
             qsTile?.apply {
                 state = Tile.STATE_ACTIVE
-                label = "${p.localized("Tasbih", "تسبيح", "Tasbih")} · ${st.count}"
+                label = "التسبيح · ${st.count}"
                 if (Build.VERSION.SDK_INT >= 29) {
                     subtitle = "${st.count} / ${st.currentTarget}"
                 }
@@ -59,14 +59,14 @@ class NextPrayerTile : TileService() {
             val p = applicationContext.preferences.data.first()
             val now = Instant.now()
             val next = p.schedule().period(now).first { it.second.toInstant() > now }
-            val name = p.prayerLabel(next.first)
+            val name = prayerLabel(next.first)
             val hm = next.second.hm()
             withContext(Dispatchers.Main) {
                 qsTile?.apply {
                     state = Tile.STATE_ACTIVE
                     label = "$name · $hm"
                     if (Build.VERSION.SDK_INT >= 29) {
-                        subtitle = p.localized("Prochaine prière", "الصلاة القادمة", "Next prayer")
+                        subtitle = "الصلاة القادمة"
                     }
                     updateTile()
                 }

@@ -16,7 +16,6 @@ import androidx.glance.unit.ColorProvider
 import com.tsouli.salat.MainActivity
 import com.tsouli.salat.core.database.*
 import com.tsouli.salat.feature.*
-import com.tsouli.salat.scheduling.localized
 import kotlinx.coroutines.flow.first
 
 class TasbihWidget : GlanceAppWidget() {
@@ -50,7 +49,7 @@ class TasbihWidget : GlanceAppWidget() {
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        p.localized("Tasbih", "تسبيح", "Tasbih"),
+                        "التسبيح",
                         style = TextStyle(color = muted, fontSize = 12.sp)
                     )
                     if(dhikr.isNotEmpty()) {

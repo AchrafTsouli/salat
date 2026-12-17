@@ -1,54 +1,55 @@
 package com.tsouli.salat.feature
 
-import com.tsouli.salat.*
-import com.tsouli.salat.core.database.*
-import com.tsouli.salat.core.datastore.*
-import com.tsouli.salat.core.designsystem.*
-import androidx.compose.ui.platform.LocalContext
-import androidx.datastore.preferences.core.Preferences
-import java.time.*
-import kotlinx.coroutines.*
+import android.app.Activity
 import android.content.*
 import android.net.Uri
-import android.app.Activity
 import androidx.compose.animation.*
-import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.pager.*
 import androidx.compose.foundation.shape.*
-import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.Dialog
+import androidx.datastore.preferences.core.Preferences
+import com.tsouli.salat.*
 import com.tsouli.salat.R
+import com.tsouli.salat.core.database.*
+import com.tsouli.salat.core.datastore.*
+import com.tsouli.salat.core.designsystem.*
+import java.time.*
+import kotlinx.coroutines.*
 
-@Composable fun quranFontFamily(riwaya:String):FontFamily =
-    remember(riwaya) { FontFamily(Font(if(riwaya=="warsh") R.font.warsh else R.font.hafs)) }
+@Composable fun quranFontFamily(riwaya: String): FontFamily =
+    remember(riwaya) { FontFamily(Font(if (riwaya == "warsh") R.font.warsh else R.font.hafs)) }
 
-@Composable fun QuranText(text:String, size:Int=27, highlight:String="", riwaya:String="warsh") {
+@Composable fun QuranText(text: String, size: Int = 27, highlight: String = "", riwaya: String = "warsh") {
     val family = quranFontFamily(riwaya)
     val pattern = plain(highlight)
     val annotated = buildAnnotatedString {
         append(text)
-        if(pattern.isNotBlank()) Regex("\\S+").findAll(text).forEach {
-            if(plain(it.value).startsWith(pattern)) {
-                addStyle(SpanStyle(background=extras.warmBg, color=extras.warmFg), it.range.first, it.range.last+1)
+        if (pattern.isNotBlank()) Regex("\\S+").findAll(text).forEach {
+            if (plain(it.value).startsWith(pattern)) {
+                addStyle(SpanStyle(background = extras.warmBg, color = extras.warmFg), it.range.first, it.range.last + 1)
             }
         }
     }
@@ -65,53 +66,57 @@ import com.tsouli.salat.R
     )
 }
 
-@Composable fun Hafs(text:String, size:Int=27, highlight:String="") = QuranText(text, size, highlight, "hafs")
-
-@Composable fun Source(riwaya:String="warsh") {
+@Composable fun Source(riwaya: String = "warsh") {
     val ctx = LocalContext.current
-    val (label, url) = if(riwaya=="warsh") {
+    val (label, url) = if (riwaya == "warsh") {
         "مجمع الملك فهد · رواية ورش 3.0 · qurancomplex.gov.sa" to "https://qurancomplex.gov.sa/fonts/warsh"
     } else {
-        "© Tanzil Project · KFGQPC Hafs 3.0" to "https://tanzil.net/"
+        "مشروع تنزيل · حفص 3.0 · tanzil.net" to "https://tanzil.net/"
     }
     TextButton({ runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }) {
         Text(label, style = fonts.bodySmall)
     }
 }
 
-private fun toArabicDigits(n:Int):String = n.toString().map { ch ->
-    if(ch in '0'..'9') ('\u0660'.code + (ch - '0')).toChar() else ch
+private fun toArabicDigits(n: Int): String = n.toString().map { ch ->
+    if (ch in '0'..'9') ('\u0660'.code + (ch - '0')).toChar() else ch
 }.joinToString("")
 
-@Composable fun Index(vm:PreferencesModel, p:Preferences, go:(String)->Unit) {
+@Composable fun Index(vm: PreferencesModel, p: Preferences, go: (String) -> Unit) {
     val book = vm.book
+    val ctx = LocalContext.current
     val riwaya = p.riwaya()
     val loaded by produceState(false, riwaya) {
         withContext(Dispatchers.IO) { book.surahs(riwaya); book.versesAll(riwaya) }
         value = true
     }
-    if(!loaded) { Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }; return }
+    if (!loaded) { Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }; return }
     val surahList = remember(riwaya) { book.surahs(riwaya) }
     val allVerses = remember(riwaya) { book.versesAll(riwaya) }
     val pos by remember { vm.db.quranUser().position() }.collectAsState(null)
     val last = (pos?.verseId ?: p.value("verse", "1").toInt()).coerceIn(1, allVerses.size)
     val verse = allVerses[last - 1]
-    val names = listOf(tr("Sourates","السور","Surahs"), tr("Juz","الأجزاء","Juz"), tr("Hizb","الأحزاب","Hizb"), tr("Quarts","الأرباع","Quarters"), tr("Pages","الصفحات","Pages"))
+    val names = listOf("السور", "الأجزاء", "الأحزاب", "الأرباع", "الصفحات")
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var query by rememberSaveable { mutableStateOf("") }
     val heads = remember(tab, query, riwaya) {
-        if(tab == 0) surahList.filter { it.latin.contains(query, true) || plain(it.name).contains(plain(query)) || it.id.toString() == query }.map { allVerses[(it.start - 1).coerceIn(0, allVerses.lastIndex)] }
-        else allVerses.distinctBy { when(tab) { 1 -> it.juz; 2 -> it.hizb; 3 -> it.quarter; else -> it.page } }
+        if (tab == 0) surahList.filter { it.latin.contains(query, true) || plain(it.name).contains(plain(query)) || it.id.toString() == query }
+            .map { allVerses[(it.start - 1).coerceIn(0, allVerses.lastIndex)] }
+        else allVerses.distinctBy { when (tab) { 1 -> it.juz; 2 -> it.hizb; 3 -> it.quarter; else -> it.page } }
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
         item {
             Hero(Sky.ASR) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(tr("Reprendre le Mushaf","متابعة المصحف","Continue Mushaf"), style = fonts.labelMedium)
-                    Pill(if(riwaya == "warsh") tr("Warsh","ورش","Warsh") else tr("Hafs","حفص","Hafs"), true)
+                    Text("متابعة المصحف", style = fonts.labelMedium)
+                    Pill(if (riwaya == "warsh") "ورش" else "حفص", true)
                 }
                 Text(surahList[verse.s - 1].name, style = fonts.headlineMedium)
-                Text("${tr("Page","صفحة","Page")} ${verse.page} · ${verse.ref}", style = fonts.bodySmall.tnum())
+                Text("صفحة ${verse.page} · ${verse.ref}", style = fonts.bodySmall.tnum())
                 Spacer(Modifier.height(4.dp))
                 Surface(
                     onClick = { go("page${verse.page}") },
@@ -121,17 +126,18 @@ private fun toArabicDigits(n:Int):String = n.toString().map { ch ->
                 ) {
                     Row(Modifier.padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Icon(Icons.AutoMirrored.Outlined.MenuBook, null, Modifier.size(16.dp), tint = Color.White)
-                        Text(tr("Ouvrir le Mushaf","فتح المصحف","Open Mushaf"), style = fonts.labelMedium, color = Color.White)
+                        Text("فتح المصحف", style = fonts.labelMedium, color = Color.White)
                     }
                 }
             }
             Spacer(Modifier.height(10.dp))
             SegmentedBar(
-                labels = listOf(tr("Warsh (ورش)","ورش عن نافع","Warsh"), tr("Hafs (حفص)","حفص عن عاصم","Hafs")),
-                selectedIndex = if(riwaya == "warsh") 0 else 1,
+                labels = listOf("ورش عن نافع", "حفص عن عاصم"),
+                selectedIndex = if (riwaya == "warsh") 0 else 1,
                 onSelect = { idx ->
-                    val r = if(idx == 0) "warsh" else "hafs"
-                    vm.update(mapOf("riwaya" to r, "voice" to if(r == "warsh") "0" else "3"))
+                    val r = if (idx == 0) "warsh" else "hafs"
+                    if (r != riwaya && Audio.state.value.id != 0) Audio.command(ctx, "close", riwaya = r)
+                    vm.update(mapOf("riwaya" to r, "voice" to if (r == "warsh") "0" else "3"))
                 }
             )
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceAround) {
@@ -139,7 +145,7 @@ private fun toArabicDigits(n:Int):String = n.toString().map { ch ->
                     IconButton({ go(k) }) {
                         Icon(
                             listOf(Icons.Outlined.Search, Icons.Outlined.MyLocation, Icons.Outlined.Flag, Icons.Outlined.Category, Icons.Outlined.Bookmark, Icons.Outlined.CalendarToday, Icons.Outlined.Psychology, Icons.Outlined.Tune)[i],
-                            listOf(tr("Rechercher","بحث","Search"), tr("Aller à","انتقال إلى","Go to"), tr("Points de reprise","نقاط المتابعة","Checkpoints"), tr("Groupes de sourates","مجموعات السور","Surah groups"), tr("Marque-pages","العلامات","Bookmarks"), tr("Khatm","الختمة","Khatm"), tr("Mémorisation","الحفظ","Hifz"), tr("Lecture","القراءة","Reading"))[i]
+                            listOf("بحث", "انتقال إلى", "نقاط المتابعة", "مجموعات السور", "العلامات", "الختمة", "الحفظ", "إعدادات القراءة")[i]
                         )
                     }
                 }
@@ -147,12 +153,12 @@ private fun toArabicDigits(n:Int):String = n.toString().map { ch ->
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 names.forEachIndexed { i, label -> FilterChip(i == tab, { tab = i; query = "" }, { Text(label) }) }
             }
-            if(tab == 0) OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(top = 6.dp), label = { Text(tr("Nom ou numéro","الاسم أو الرقم","Name or number")) }, singleLine = true)
+            if (tab == 0) OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(top = 6.dp), label = { Text("اسم السورة أو رقمها") }, singleLine = true)
             Source(riwaya)
         }
         itemsIndexed(heads) { i, v ->
             val surah = surahList[v.s - 1]
-            val targetRoute = if(tab == 4) "page${v.page}" else if(tab == 0) "page${surah.firstPage}" else "read${v.id}"
+            val targetRoute = if (tab == 4) "page${v.page}" else if (tab == 0) "page${surah.firstPage}" else "read${v.id}"
             Surface(
                 onClick = { go(targetRoute) },
                 shape = MaterialTheme.shapes.large,
@@ -160,17 +166,17 @@ private fun toArabicDigits(n:Int):String = n.toString().map { ch ->
                 border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.65f))
             ) {
                 Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Pill((if(tab == 0) surah.id else i + 1).toString())
+                    Pill((if (tab == 0) surah.id else i + 1).toString())
                     Column(Modifier.weight(1f)) {
-                        Text(if(tab == 0) surah.latin else "${names[tab]} ${i + 1}", style = fonts.titleSmall)
+                        Text(if (tab == 0) surah.name else "${names[tab]} ${i + 1}", style = fonts.titleMedium, color = colors.onSurface)
                         Text(
-                            if(tab == 0) (if(surah.meccan) tr("Mecquoise","مكية","Meccan") else tr("Médinoise","مدنية","Medinan")) + " · " + amount(surah.count, "versets", "آية", "verses") + " · p. ${surah.firstPage}"
-                            else "${v.ref} · p. ${v.page}",
+                            if (tab == 0) (if (surah.meccan) "مكية" else "مدنية") + " · " + amount(surah.count, "آية") + " · ص ${surah.firstPage}"
+                            else "${surah.name} · ${v.ref} · ص ${v.page}",
                             color = colors.onSurfaceVariant,
                             style = fonts.bodySmall.tnum()
                         )
                     }
-                    Text(surah.name, style = fonts.titleMedium.copy(textDirection = TextDirection.Rtl), color = colors.primary)
+                    if (tab == 0) Pill("ص ${surah.firstPage}", true)
                 }
             }
         }
@@ -179,31 +185,33 @@ private fun toArabicDigits(n:Int):String = n.toString().map { ch ->
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable fun Reading(
-    vm:PreferencesModel,
-    p:Preferences,
-    first:Int,
-    go:(String)->Unit,
-    initialPageOverride:Int = 0,
-    onBack:(()->Unit)? = null
+    vm: PreferencesModel,
+    p: Preferences,
+    first: Int,
+    go: (String) -> Unit,
+    initialPageOverride: Int = 0,
+    onBack: (() -> Unit)? = null
 ) {
     val book = vm.book
     val riwaya = p.riwaya()
     val all by produceState<List<Verse>>(emptyList(), riwaya) {
         value = withContext(Dispatchers.IO) { book.surahs(riwaya); book.versesAll(riwaya) }
     }
-    if(all.isEmpty()) { Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }; return }
+    if (all.isEmpty()) { Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }; return }
     val surahList = remember(riwaya) { book.surahs(riwaya) }
+    val verseIdBySN = remember(riwaya) { book.verseIdMap(riwaya) }
     val safeFirst = first.coerceIn(1, all.size)
-    val startPage = if(initialPageOverride in 1..604) initialPageOverride else all[safeFirst - 1].page.coerceIn(1, 604)
+    val startPage = if (initialPageOverride in 1..604) initialPageOverride else all[safeFirst - 1].page.coerceIn(1, 604)
 
     val ctx = LocalContext.current
     val window = (ctx as Activity).window
     DisposableEffect(p.value("awake", "true")) {
-        if(p.value("awake", "true") == "true") window.addFlags(128)
+        if (p.value("awake", "true") == "true") window.addFlags(128)
         onDispose { window.clearFlags(128) }
     }
 
     val playback by Audio.state.collectAsState()
+    val activeIds = if (playback.id != 0 && playback.riwaya == riwaya) playback.activeIds else emptySet()
     val bookmarks by remember { vm.db.quranUser().bookmarks() }.collectAsState(emptyList())
     val bookmarkedMap = remember(bookmarks) { bookmarks.associateBy { it.verseId } }
     val scope = rememberCoroutineScope()
@@ -222,14 +230,14 @@ private fun toArabicDigits(n:Int):String = n.toString().map { ch ->
     val mushafPages = p.isMushafMode()
 
     val isNightPaper = theme == "night" || theme == "oled" || (theme == "auto" && colors.background.luminance() < 0.5f)
-    val palette = when(theme) {
+    val palette = when (theme) {
         "light" -> Day.copy(background = Color(0xfffdfbf5), surface = Color(0xffffffff))
         "sepia" -> Day.copy(background = Color(0xfff3e7c9), surface = Color(0xfffdf7e7), onSurface = Color(0xff221a0e), onBackground = Color(0xff221a0e), onSurfaceVariant = Color(0xff5b4a2e))
         "night" -> Night.copy(background = Color(0xff091617), surface = Color(0xff0f2223))
         "oled" -> OledNight.copy(background = Color(0xff000000), surface = Color(0xff060b0b))
         else -> colors
     }
-    val frameGold = if(isNightPaper) Color(0xff9e824d) else Color(0xffbe9858)
+    val frameGold = if (isNightPaper) Color(0xff9e824d) else Color(0xffbe9858)
     val quranFont = quranFontFamily(riwaya)
 
     MaterialTheme(colorScheme = palette) {
@@ -241,33 +249,34 @@ private fun toArabicDigits(n:Int):String = n.toString().map { ch ->
                 val pageVerse = remember(curPageNum, all) {
                     all.firstOrNull { it.page == curPageNum } ?: all.lastOrNull { it.page <= curPageNum } ?: all.first()
                 }
-                val visible = if(mushafPages) pageVerse else current
-                val pageRibbonMarked = bookmarkedMap.containsKey(pageVerse.id)
+                val visible = if (mushafPages) pageVerse else current
 
-                LaunchedEffect(playback.id, riwaya) {
-                    if(playback.id in 1..all.size) {
+                LaunchedEffect(playback.id, playback.riwaya, riwaya) {
+                    if (playback.id in 1..all.size && playback.riwaya == riwaya) {
                         val target = all[playback.id - 1]
-                        if(mushafPages) pager.scrollToPage((target.page - 1).coerceIn(0, 603))
+                        if (mushafPages) pager.scrollToPage((target.page - 1).coerceIn(0, 603))
                         else state.scrollToItem((playback.id - 1).coerceIn(0, all.lastIndex))
                     }
                 }
                 LaunchedEffect(autoScroll) {
-                    while(autoScroll && !mushafPages) { state.scrollBy((p.value("scrollSpeed", "2").toFloatOrNull() ?: 2f)); kotlinx.coroutines.delay(16) }
+                    while (autoScroll && !mushafPages) {
+                        state.scrollBy((p.value("scrollSpeed", "2").toFloatOrNull() ?: 2f))
+                        kotlinx.coroutines.delay(16)
+                    }
                 }
                 LaunchedEffect(visible.id, curPageNum) {
                     lastSeen = visible.id
                     vm.db.quranUser().savePosition(ReadingPosition(1, visible.id, System.currentTimeMillis()))
-                    vm.db.quranUser().saveReadingLog(ReadingLog(LocalDate.now().toString(), if(mushafPages) curPageNum else visible.page))
+                    vm.db.quranUser().saveReadingLog(ReadingLog(LocalDate.now().toString(), if (mushafPages) curPageNum else visible.page))
                 }
 
-                // Animated collapsible Mushaf top bar (immersive mode!)
                 AnimatedVisibility(visible = !mushafPages || chromeVisible, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if(onBack != null) {
-                            IconButton(onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, tr("Retour","رجوع","Back")) }
+                        if (onBack != null) {
+                            IconButton(onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "رجوع") }
                         }
                         Column(Modifier.weight(1f).padding(start = 4.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -279,14 +288,15 @@ private fun toArabicDigits(n:Int):String = n.toString().map { ch ->
                                 )
                                 Surface(
                                     onClick = {
-                                        val nextR = if(riwaya == "warsh") "hafs" else "warsh"
-                                        vm.update(mapOf("riwaya" to nextR, "voice" to if(nextR == "warsh") "0" else "3"))
+                                        val nextR = if (riwaya == "warsh") "hafs" else "warsh"
+                                        if (Audio.state.value.id != 0) Audio.command(ctx, "close", riwaya = nextR)
+                                        vm.update(mapOf("riwaya" to nextR, "voice" to if (nextR == "warsh") "0" else "3"))
                                     },
                                     shape = CircleShape,
                                     color = extras.warmBg
                                 ) {
                                     Text(
-                                        if(riwaya == "warsh") "ورش" else "حفص",
+                                        if (riwaya == "warsh") "ورش" else "حفص",
                                         Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                                         style = fonts.labelSmall,
                                         color = extras.warmFg
@@ -294,107 +304,107 @@ private fun toArabicDigits(n:Int):String = n.toString().map { ch ->
                                 }
                             }
                             Text(
-                                "${tr("Juz","الجزء","Juz")} ${visible.juz} · ${tr("Hizb","الحزب","Hizb")} ${visible.hizb} · ${tr("p.","ص","p.")} ${if(mushafPages) curPageNum else visible.page}",
+                                "الجزء ${visible.juz} · الحزب ${visible.hizb} · ص ${if (mushafPages) curPageNum else visible.page}",
                                 style = fonts.labelSmall.tnum(),
                                 color = colors.onSurfaceVariant
                             )
                         }
-                        if(!mushafPages) IconButton({ autoScroll = !autoScroll }) { Icon(if(autoScroll) Icons.Outlined.PauseCircle else Icons.Outlined.SlowMotionVideo, tr("Défilement automatique","تمرير تلقائي","Auto-scroll"), tint = if(autoScroll) colors.primary else LocalContentColor.current) }
-                        IconButton({ go("goto") }) { Icon(Icons.Outlined.MyLocation, tr("Aller à","انتقال إلى","Go to")) }
-                        IconButton({ go("checkpoints") }) { Icon(Icons.Outlined.Flag, tr("Points de reprise","نقاط المتابعة","Checkpoints")) }
-                        IconButton({ go("readerSettings") }) { Icon(Icons.Outlined.Tune, tr("Lecture","القراءة","Reading")) }
-                        IconButton({ go("marks") }) { Icon(Icons.Outlined.Bookmarks, tr("Marque-pages","العلامات","Bookmarks")) }
+                        if (!mushafPages) IconButton({ autoScroll = !autoScroll }) {
+                            Icon(if (autoScroll) Icons.Outlined.PauseCircle else Icons.Outlined.SlowMotionVideo, "تمرير تلقائي", tint = if (autoScroll) colors.primary else LocalContentColor.current)
+                        }
+                        IconButton({ go("goto") }) { Icon(Icons.Outlined.MyLocation, "انتقال إلى") }
+                        IconButton({ go("checkpoints") }) { Icon(Icons.Outlined.Flag, "نقاط المتابعة") }
+                        IconButton({ go("readerSettings") }) { Icon(Icons.Outlined.Tune, "إعدادات القراءة") }
+                        IconButton({ go("marks") }) { Icon(Icons.Outlined.Bookmarks, "العلامات") }
                     }
                 }
 
-                if(mushafPages) {
-                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                        HorizontalPager(
-                            state = pager,
-                            modifier = Modifier.weight(1f).fillMaxWidth(),
-                            beyondViewportPageCount = 1
-                        ) { pageIdx ->
-                            val pageNum = pageIdx + 1
-                            val lines by produceState<List<MushafLine>>(emptyList(), riwaya, pageNum) {
-                                value = withContext(Dispatchers.IO) { book.pageLines(riwaya, pageNum) }
-                            }
-                            val pVerse = remember(pageNum, all) {
-                                all.firstOrNull { it.page == pageNum } ?: all.lastOrNull { it.page <= pageNum } ?: all.first()
-                            }
-                            val pageVerses = remember(pageNum, all) {
-                                all.filter { it.page == pageNum }.ifEmpty { listOf(pVerse) }
-                            }
-                            val pSurahName = surahList[(pVerse.s - 1).coerceIn(0, surahList.lastIndex)].name
-                            val isBookmarkedPage = bookmarkedMap.containsKey(pVerse.id)
-                            MushafPageView(
-                                pageNum = pageNum,
-                                juz = pVerse.juz,
-                                hizb = pVerse.hizb,
-                                surahName = pSurahName,
-                                lines = lines,
-                                quranFont = quranFont,
-                                frameGold = frameGold,
-                                isDarkPaper = isNightPaper,
-                                activeVerseId = playback.id,
-                                bookmarkedIds = bookmarkedMap.keys,
-                                ribbonMarked = isBookmarkedPage,
-                                onToggleRibbon = {
-                                    scope.launch {
-                                        if(isBookmarkedPage) vm.db.quranUser().removeBookmark(pVerse.id)
-                                        else vm.db.quranUser().saveBookmark(Bookmark(pVerse.id, 0, LocalDate.now().toString()))
-                                    }
-                                },
-                                onToggleChrome = { chromeVisible = !chromeVisible },
-                                onLineClick = { line ->
-                                    val onLine = findVersesOnLine(line, all)
-                                    val choices = if(onLine.isNotEmpty()) onLine else pageVerses
-                                    menuVerses = choices
-                                    selectedMenuVerse = choices.firstOrNull()
-                                }
-                            )
+                if (mushafPages) {
+                    HorizontalPager(
+                        state = pager,
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        beyondViewportPageCount = 1
+                    ) { pageIdx ->
+                        val pageNum = pageIdx + 1
+                        val lines by produceState<List<MushafLine>>(emptyList(), riwaya, pageNum) {
+                            value = withContext(Dispatchers.IO) { book.pageLines(riwaya, pageNum) }
                         }
+                        val pVerse = remember(pageNum, all) {
+                            all.firstOrNull { it.page == pageNum } ?: all.lastOrNull { it.page <= pageNum } ?: all.first()
+                        }
+                        val pageVerses = remember(pageNum, all) {
+                            all.filter { it.page == pageNum }.ifEmpty { listOf(pVerse) }
+                        }
+                        val pSurahName = surahList[(pVerse.s - 1).coerceIn(0, surahList.lastIndex)].name
+                        val isBookmarkedPage = bookmarkedMap.containsKey(pVerse.id)
+                        MushafPageView(
+                            pageNum = pageNum,
+                            juz = pVerse.juz,
+                            hizb = pVerse.hizb,
+                            surahName = pSurahName,
+                            riwaya = riwaya,
+                            lines = lines,
+                            verseIdBySN = verseIdBySN,
+                            maxVerseId = all.size,
+                            quranFont = quranFont,
+                            frameGold = frameGold,
+                            isDarkPaper = isNightPaper,
+                            activeVerseIds = activeIds,
+                            bookmarkedIds = bookmarkedMap.keys,
+                            ribbonMarked = isBookmarkedPage,
+                            onToggleRibbon = {
+                                scope.launch {
+                                    if (isBookmarkedPage) vm.db.quranUser().removeBookmark(pVerse.id)
+                                    else vm.db.quranUser().saveBookmark(Bookmark(pVerse.id, 0, LocalDate.now().toString()))
+                                }
+                            },
+                            onToggleChrome = { chromeVisible = !chromeVisible },
+                            onLineTap = { lineSpans, tappedVerseId ->
+                                val onLine = lineSpans.mapNotNull { all.getOrNull(it.verseId - 1) }.distinctBy { it.id }
+                                val choices = if (onLine.isNotEmpty()) onLine else pageVerses
+                                menuVerses = choices
+                                selectedMenuVerse = choices.firstOrNull { it.id == tappedVerseId } ?: choices.firstOrNull()
+                            }
+                        )
                     }
 
-                    // Bottom Mushaf quick controls (1-604 scrubber + 1-tap paper switcher Clair/Sépia/Nuit/OLED)
                     AnimatedVisibility(visible = chromeVisible, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                         Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("ص $curPageNum", style = fonts.labelSmall.tnum(), color = colors.onBackground)
+                                Slider(
+                                    value = curPageNum.toFloat(),
+                                    onValueChange = { v ->
+                                        val targetPg = v.toInt().coerceIn(1, 604)
+                                        scope.launch { pager.scrollToPage(targetPg - 1) }
+                                    },
+                                    valueRange = 1f..604f,
+                                    modifier = Modifier.weight(1f).height(26.dp),
+                                    colors = SliderDefaults.colors(inactiveTrackColor = frameGold.copy(alpha = 0.25f))
+                                )
                                 Text("604", style = fonts.labelSmall.tnum(), color = colors.onSurfaceVariant)
-                                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                                    Slider(
-                                        value = curPageNum.toFloat(),
-                                        onValueChange = { v ->
-                                            val targetPg = v.toInt().coerceIn(1, 604)
-                                            scope.launch { pager.scrollToPage(targetPg - 1) }
-                                        },
-                                        valueRange = 1f..604f,
-                                        modifier = Modifier.weight(1f).height(26.dp),
-                                        colors = SliderDefaults.colors(inactiveTrackColor = frameGold.copy(alpha = 0.25f))
-                                    )
-                                }
-                                Text("p. $curPageNum", style = fonts.labelSmall.tnum(), color = colors.onBackground)
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     listOf(
-                                        "light" to tr("Clair","فاتح","Light"),
-                                        "sepia" to tr("Sépia","ورقي","Sepia"),
-                                        "night" to tr("Nuit","ليلي","Night"),
+                                        "light" to "فاتح",
+                                        "sepia" to "ورقي",
+                                        "night" to "ليلي",
                                         "oled" to "OLED"
                                     ).forEach { (id, lbl) ->
                                         val sel = theme == id
                                         Surface(
                                             onClick = { vm.save("paper", id) },
                                             shape = CircleShape,
-                                            color = if(sel) colors.primaryContainer else Color.Transparent,
-                                            border = BorderStroke(1.dp, if(sel) colors.primary else frameGold.copy(alpha = 0.4f))
+                                            color = if (sel) colors.primaryContainer else Color.Transparent,
+                                            border = BorderStroke(1.dp, if (sel) colors.primary else frameGold.copy(alpha = 0.4f))
                                         ) {
-                                            Text(lbl, Modifier.padding(horizontal = 10.dp, vertical = 3.dp), style = fonts.labelSmall, color = if(sel) colors.onPrimaryContainer else colors.onSurfaceVariant)
+                                            Text(lbl, Modifier.padding(horizontal = 10.dp, vertical = 3.dp), style = fonts.labelSmall, color = if (sel) colors.onPrimaryContainer else colors.onSurfaceVariant)
                                         }
                                     }
                                 }
                                 TextButton({ chromeVisible = false }, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
-                                    Text(tr("Plein écran","ملء الشاشة","Immersive"), style = fonts.labelSmall)
+                                    Text("ملء الشاشة", style = fonts.labelSmall)
                                 }
                             }
                         }
@@ -403,16 +413,16 @@ private fun toArabicDigits(n:Int):String = n.toString().map { ch ->
                     LazyColumn(Modifier.weight(1f), state, contentPadding = PaddingValues(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(all, key = { it.id }) { v ->
                             Column {
-                                if(v.n == 1) Ornament(surahList[v.s - 1].name)
+                                if (v.n == 1) Ornament(surahList[v.s - 1].name)
                                 Panel(Modifier.combinedClickable(onClick = {}, onLongClick = { menuVerses = listOf(v); selectedMenuVerse = v })) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Pill(v.ref)
-                                        if(v.sajda) Pill(tr("Sajda","سجدة","Sajda"), true)
+                                        if (v.sajda) Pill("سجدة", true)
                                         Spacer(Modifier.weight(1f))
-                                        if(bookmarkedMap.containsKey(v.id)) Icon(Icons.Outlined.Bookmark, null, tint = Color(listOf(0xff117665,0xffb96527,0xff4960bc)[(bookmarkedMap[v.id]?.color ?: 0).coerceIn(0, 2)]))
-                                        IconButton({ menuVerses = listOf(v); selectedMenuVerse = v }) { Icon(Icons.Outlined.MoreHoriz, tr("Options","خيارات","Options")) }
+                                        if (bookmarkedMap.containsKey(v.id)) Icon(Icons.Outlined.Bookmark, null, tint = Color(listOf(0xff117665, 0xffb96527, 0xff4960bc)[(bookmarkedMap[v.id]?.color ?: 0).coerceIn(0, 2)]))
+                                        IconButton({ menuVerses = listOf(v); selectedMenuVerse = v }) { Icon(Icons.Outlined.MoreHoriz, "خيارات") }
                                     }
-                                    if(playback.id == v.id) Surface(color = colors.primaryContainer) { QuranText(v.text, size, riwaya = riwaya) }
+                                    if (v.id in activeIds) Surface(color = colors.primaryContainer, shape = RoundedCornerShape(10.dp)) { QuranText(v.text, size, riwaya = riwaya) }
                                     else QuranText(v.text, size, riwaya = riwaya)
                                 }
                             }
@@ -428,40 +438,40 @@ private fun toArabicDigits(n:Int):String = n.toString().map { ch ->
         val existing = bookmarkedMap[v.id]
         Dialog(onDismissRequest = { selectedMenuVerse = null; menuVerses = emptyList() }) {
             Panel {
-                if(menuVerses.size > 1) {
+                if (menuVerses.size > 1) {
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         menuVerses.forEach { cand ->
                             FilterChip(cand.id == v.id, { selectedMenuVerse = cand }, { Text(cand.ref) })
                         }
                     }
                 }
-                Text("${surahList[(v.s - 1).coerceIn(0, surahList.lastIndex)].latin} · ${v.ref} · p. ${v.page}", style = fonts.titleMedium)
+                Text("${surahList[(v.s - 1).coerceIn(0, surahList.lastIndex)].name} · ${v.ref} · ص ${v.page}", style = fonts.titleMedium)
                 Row(horizontalArrangement = Arrangement.SpaceEvenly, modifier = Modifier.fillMaxWidth()) {
                     listOf(0xff117665, 0xffb96527, 0xff4960bc).forEachIndexed { i, c ->
                         IconButton({ scope.launch { vm.db.quranUser().saveBookmark(Bookmark(v.id, i, LocalDate.now().toString())) }; selectedMenuVerse = null }) {
-                            Icon(Icons.Outlined.Bookmark, tr("Marquer","حفظ","Bookmark") + " " + (i + 1), tint = Color(c))
+                            Icon(Icons.Outlined.Bookmark, "علامة ${i + 1}", tint = Color(c))
                         }
                     }
                 }
-                if(existing != null) Action(tr("Retirer le marque-page","إزالة العلامة","Remove bookmark"), soft = true) {
+                if (existing != null) Action("إزالة العلامة", soft = true) {
                     scope.launch { vm.db.quranUser().removeBookmark(v.id) }; selectedMenuVerse = null
                 }
-                Item(Icons.Outlined.Headphones, tr("Écouter à partir d’ici","استمع من هنا","Play from here"), click = {
+                Item(Icons.Outlined.Headphones, "استمع من هنا", click = {
                     Audio.command(ctx, "play", v.id, p.voice(), riwaya = riwaya); selectedMenuVerse = null
                 })
-                Item(Icons.Outlined.Flag, tr("Point de reprise","نقطة متابعة","Checkpoint"), click = { checkpointVerse = v; selectedMenuVerse = null })
-                Item(Icons.Outlined.Repeat, tr("Répéter","تكرار","Repeat"), click = { selectedMenuVerse = null; go("repeat${v.id}") })
-                Item(Icons.Outlined.Psychology, tr("Mémoriser (Hifz)","إضافة للحفظ","Add to Hifz"), click = {
+                Item(Icons.Outlined.Flag, "نقطة متابعة", click = { checkpointVerse = v; selectedMenuVerse = null })
+                Item(Icons.Outlined.Repeat, "تكرار", click = { selectedMenuVerse = null; go("repeat${v.id}") })
+                Item(Icons.Outlined.Psychology, "إضافة للحفظ", click = {
                     scope.launch { vm.db.hifz().save(HifzItem(v.id, v.s, v.n, 0, LocalDate.now().toString())) }
                     selectedMenuVerse = null; go("hifz")
                 })
-                Item(Icons.Outlined.AutoStories, tr("Tafsir (Al-Muyassar)","التفسير الميسر","Tafsir (Al-Muyassar)"), click = { tafsirVerse = v; selectedMenuVerse = null })
-                Item(Icons.Outlined.ContentCopy, tr("Copier","نسخ","Copy"), click = {
-                    val credit = if(riwaya == "warsh") "KFGQPC Warsh V30 · qurancomplex.gov.sa" else "Tanzil Project · https://tanzil.net"
+                Item(Icons.Outlined.AutoStories, "التفسير الميسر", click = { tafsirVerse = v; selectedMenuVerse = null })
+                Item(Icons.Outlined.ContentCopy, "نسخ", click = {
+                    val credit = if (riwaya == "warsh") "مجمع الملك فهد · رواية ورش 3.0" else "مشروع تنزيل · tanzil.net"
                     ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(v.ref, v.text + "\n" + v.ref + " · " + credit))
                     selectedMenuVerse = null
                 })
-                Item(Icons.Outlined.Share, tr("Partager une image","مشاركة صورة","Share image"), click = { shareVerse(ctx, v, riwaya); selectedMenuVerse = null })
+                Item(Icons.Outlined.Share, "مشاركة صورة", click = { shareVerse(ctx, v, riwaya); selectedMenuVerse = null })
             }
         }
     }
@@ -469,8 +479,8 @@ private fun toArabicDigits(n:Int):String = n.toString().map { ch ->
     checkpointVerse?.let { v -> CheckpointDialog(vm, p, v) { checkpointVerse = null } }
 
     tafsirVerse?.let { v ->
-        val tafsirText by produceState<String?>(null, v.s, v.n) {
-            value = withContext(Dispatchers.IO) { vm.book.tafsirFor(v.s, v.n) }
+        val tafsirText by produceState<String?>(null, v.s, v.n, riwaya) {
+            value = withContext(Dispatchers.IO) { vm.book.tafsirFor(v.s, v.n, riwaya) }
         }
         Dialog(onDismissRequest = { tafsirVerse = null }) {
             Panel {
@@ -478,12 +488,12 @@ private fun toArabicDigits(n:Int):String = n.toString().map { ch ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Pill("${surahList[(v.s - 1).coerceIn(0, surahList.lastIndex)].name} · ${v.ref}")
                         Spacer(Modifier.weight(1f))
-                        TextButton({ tafsirVerse = null }) { Text(tr("Fermer","إغلاق","Close")) }
+                        TextButton({ tafsirVerse = null }) { Text("إغلاق") }
                     }
                     QuranText(v.text, 22, riwaya = riwaya)
                     HorizontalDivider()
                     Text(
-                        tafsirText ?: tr("Chargement…","جارٍ التحميل…","Loading…"),
+                        tafsirText ?: "جارٍ التحميل…",
                         Modifier.fillMaxWidth(),
                         style = fonts.bodyLarge.copy(textDirection = TextDirection.Rtl, lineHeight = 30.sp),
                         textAlign = TextAlign.Right
@@ -501,42 +511,35 @@ private fun toArabicDigits(n:Int):String = n.toString().map { ch ->
     }
 }
 
-private val arDigitMap = mapOf('٠' to '0', '١' to '1', '٢' to '2', '٣' to '3', '٤' to '4', '٥' to '5', '٦' to '6', '٧' to '7', '٨' to '8', '٩' to '9')
-private val ayahEndRegex = Regex("\u06dd([٠-٩]+)")
-
-private fun findVersesOnLine(line:MushafLine, all:List<Verse>):List<Verse> {
-    val nums = ayahEndRegex.findAll(line.text).mapNotNull { m ->
-        m.groupValues[1].map { arDigitMap[it] ?: it }.joinToString("").toIntOrNull()
-    }.toList()
-    val found = nums.mapNotNull { n -> all.firstOrNull { it.s == line.surah && it.n == n } }.toMutableList()
-    val first = all.getOrNull(line.firstVerseId - 1)
-    if(first != null && found.none { it.id == first.id }) found.add(0, first)
-    return found.distinctBy { it.id }
-}
-
 @Composable
 private fun MushafPageView(
     pageNum: Int,
     juz: Int,
     hizb: Int,
     surahName: String,
+    riwaya: String,
     lines: List<MushafLine>,
+    verseIdBySN: Map<Long, Int>,
+    maxVerseId: Int,
     quranFont: FontFamily,
     frameGold: Color,
     isDarkPaper: Boolean,
-    activeVerseId: Int,
+    activeVerseIds: Set<Int>,
     bookmarkedIds: Set<Int>,
     ribbonMarked: Boolean,
     onToggleRibbon: () -> Unit,
     onToggleChrome: () -> Unit,
-    onLineClick: (MushafLine) -> Unit
+    onLineTap: (List<LineSpan>, Int?) -> Unit
 ) {
     val isOpeningSpread = pageNum <= 2
     val isEven = pageNum % 2 == 0
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val ink = colors.onSurface
-    val spineShadow = if(isDarkPaper) Color.Black.copy(alpha = 0.45f) else Color(0xff5b3e14).copy(alpha = 0.16f)
+    val activeBg = colors.primaryContainer
+    val activeFg = colors.onPrimaryContainer
+    val markBg = extras.warmBg.copy(alpha = 0.45f)
+    val spineShadow = if (isDarkPaper) Color.Black.copy(alpha = 0.45f) else Color(0xff5b3e14).copy(alpha = 0.16f)
 
     Box(
         Modifier
@@ -548,27 +551,25 @@ private fun MushafPageView(
             .clip(RoundedCornerShape(7.dp))
             .background(colors.surface)
     ) {
-        // Subtle book-spine depth gradient on alternating left/right binding edge
         Box(
             Modifier
                 .fillMaxHeight()
                 .width(16.dp)
-                .align(if(isEven) Alignment.CenterEnd else Alignment.CenterStart)
+                .align(if (isEven) Alignment.CenterEnd else Alignment.CenterStart)
                 .background(
                     Brush.horizontalGradient(
-                        if(isEven) listOf(Color.Transparent, spineShadow)
+                        if (isEven) listOf(Color.Transparent, spineShadow)
                         else listOf(spineShadow, Color.Transparent)
                     )
                 )
         )
 
-        if(lines.isEmpty()) {
+        if (lines.isEmpty()) {
             Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
             return@Box
         }
 
         Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 6.dp)) {
-            // Top Mushaf margin strip: Juz/Hizb + Surah + tap to toggle immersive chrome + physical Ribbon bookmark!
             Row(
                 Modifier.fillMaxWidth().clickable(onClick = onToggleChrome).padding(bottom = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -581,13 +582,12 @@ private fun MushafPageView(
                 )
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(surahName, style = fonts.labelSmall, color = frameGold)
-                    // Physical ribbon bookmark icon (1-tap marks/unmarks current Mushaf page!)
                     IconButton(onToggleRibbon, Modifier.size(26.dp)) {
                         Icon(
-                            if(ribbonMarked) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder,
-                            tr("Ruban marque-page","شريط العلامة","Page ribbon"),
+                            if (ribbonMarked) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder,
+                            "شريط العلامة",
                             Modifier.size(20.dp),
-                            tint = if(ribbonMarked) frameGold else frameGold.copy(alpha = 0.55f)
+                            tint = if (ribbonMarked) frameGold else frameGold.copy(alpha = 0.55f)
                         )
                     }
                 }
@@ -597,7 +597,7 @@ private fun MushafPageView(
                 val maxWidthPx = with(density) { maxWidth.toPx() }.coerceAtLeast(100f)
                 val maxHeightDp = maxHeight
                 val lineCount = lines.size.coerceAtLeast(1)
-                val idealBaseSp = if(isOpeningSpread) {
+                val idealBaseSp = if (isOpeningSpread) {
                     (maxWidth.value / 13.5f).coerceIn(22f, 30f)
                 } else {
                     minOf(maxWidth.value / 15.0f, maxHeightDp.value / (lineCount * 1.62f)).coerceIn(16f, 25f)
@@ -605,11 +605,11 @@ private fun MushafPageView(
 
                 Column(
                     Modifier.fillMaxSize(),
-                    verticalArrangement = if(isOpeningSpread) Arrangement.spacedBy(10.dp, Alignment.CenterVertically) else Arrangement.SpaceEvenly,
+                    verticalArrangement = if (isOpeningSpread) Arrangement.spacedBy(10.dp, Alignment.CenterVertically) else Arrangement.SpaceEvenly,
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     lines.forEach { line ->
-                        when(line.kind) {
+                        when (line.kind) {
                             "header" -> {
                                 Surface(
                                     Modifier.fillMaxWidth().padding(vertical = 2.dp),
@@ -646,6 +646,9 @@ private fun MushafPageView(
                                 )
                             }
                             else -> {
+                                val spans = remember(line, riwaya) {
+                                    parseMushafLineSpans(line, riwaya, verseIdBySN, maxVerseId)
+                                }
                                 val fittedSp = remember(line.text, maxWidthPx, idealBaseSp, quranFont) {
                                     val measured = textMeasurer.measure(
                                         text = AnnotatedString(line.text),
@@ -653,31 +656,41 @@ private fun MushafPageView(
                                         maxLines = 1,
                                         softWrap = false
                                     ).size.width.toFloat()
-                                    if(measured > maxWidthPx * 0.97f && measured > 0f) {
+                                    if (measured > maxWidthPx * 0.97f && measured > 0f) {
                                         (idealBaseSp * (maxWidthPx * 0.96f / measured)).coerceAtLeast(12.5f)
                                     } else {
                                         idealBaseSp
                                     }
                                 }
-                                val isPlayingLine = activeVerseId > 0 && activeVerseId == line.firstVerseId
-                                val hasBookmark = line.firstVerseId in bookmarkedIds
+                                val annotated = remember(line.text, spans, activeVerseIds, bookmarkedIds, activeBg, activeFg, markBg) {
+                                    buildAnnotatedString {
+                                        append(line.text)
+                                        for (sp in spans) {
+                                            when {
+                                                sp.verseId in activeVerseIds -> addStyle(SpanStyle(background = activeBg, color = activeFg), sp.start, sp.end)
+                                                sp.verseId in bookmarkedIds -> addStyle(SpanStyle(background = markBg), sp.start, sp.end)
+                                            }
+                                        }
+                                    }
+                                }
+                                var layoutResult by remember(line.text) { mutableStateOf<TextLayoutResult?>(null) }
                                 Box(
                                     Modifier
                                         .fillMaxWidth()
-                                        .then(if(!isOpeningSpread) Modifier.weight(1f) else Modifier)
-                                        .background(
-                                            when {
-                                                isPlayingLine -> colors.primaryContainer.copy(alpha = 0.65f)
-                                                hasBookmark -> extras.warmBg.copy(alpha = 0.35f)
-                                                else -> Color.Transparent
-                                            },
-                                            RoundedCornerShape(6.dp)
-                                        )
-                                        .clickable { onLineClick(line) },
+                                        .then(if (!isOpeningSpread) Modifier.weight(1f) else Modifier)
+                                        .pointerInput(spans, line) {
+                                            detectTapGestures { offset ->
+                                                val charIdx = layoutResult?.getOffsetForPosition(offset)
+                                                val tappedId = if (charIdx != null) {
+                                                    spans.firstOrNull { charIdx in it.start..it.end }?.verseId
+                                                } else null
+                                                onLineTap(spans, tappedId)
+                                            }
+                                        },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
-                                        line.text,
+                                        annotated,
                                         Modifier.fillMaxWidth(),
                                         style = TextStyle(
                                             fontFamily = quranFont,
@@ -688,7 +701,8 @@ private fun MushafPageView(
                                             textAlign = TextAlign.Center
                                         ),
                                         maxLines = 1,
-                                        softWrap = false
+                                        softWrap = false,
+                                        onTextLayout = { layoutResult = it }
                                     )
                                 }
                             }
@@ -697,7 +711,6 @@ private fun MushafPageView(
                 }
             }
 
-            // Clean single page number medallion (tap also toggles immersive chrome)
             Box(
                 Modifier.fillMaxWidth().clickable(onClick = onToggleChrome).padding(top = 4.dp),
                 contentAlignment = Alignment.Center
@@ -708,7 +721,7 @@ private fun MushafPageView(
                     color = colors.background
                 ) {
                     Text(
-                        if(Language.current == "ar") toArabicDigits(pageNum) else pageNum.toString(),
+                        toArabicDigits(pageNum),
                         Modifier.padding(horizontal = 14.dp, vertical = 2.dp),
                         style = fonts.labelSmall.tnum(),
                         color = colors.onBackground
@@ -719,9 +732,9 @@ private fun MushafPageView(
     }
 }
 
-private fun shareVerse(ctx:Context, v:Verse, riwaya:String) {
-    val fontRes = if(riwaya == "warsh") R.font.warsh else R.font.hafs
-    val credit = if(riwaya == "warsh") "KFGQPC Warsh V30 · qurancomplex.gov.sa" else "Tanzil Project · https://tanzil.net"
+private fun shareVerse(ctx: Context, v: Verse, riwaya: String) {
+    val fontRes = if (riwaya == "warsh") R.font.warsh else R.font.hafs
+    val credit = if (riwaya == "warsh") "مجمع الملك فهد · رواية ورش 3.0" else "مشروع تنزيل · tanzil.net"
     val paint = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
         typeface = ctx.resources.getFont(fontRes); textSize = 60f; color = 0xff153934.toInt()
     }

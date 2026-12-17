@@ -4,8 +4,14 @@ import com.tsouli.salat.core.designsystem.AccentPalettes
 import com.tsouli.salat.core.designsystem.Day
 import com.tsouli.salat.core.designsystem.Night
 import com.tsouli.salat.core.designsystem.OledNight
+import com.tsouli.salat.feature.MushafLine
+import com.tsouli.salat.feature.Verse
+import com.tsouli.salat.feature.buildWarshToHafsMap
+import com.tsouli.salat.feature.parseMushafLineSpans
+import com.tsouli.salat.feature.surahAyahKey
 import androidx.compose.ui.graphics.Color
 import java.io.File
+import java.sql.DriverManager
 import kotlin.math.pow
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -68,5 +74,56 @@ class AssetsIntegrityTest {
         assertTrue(contrast(Night.onError, Night.error) >= 4.5, "Night crimson error")
         assertTrue(contrast(Color(0xff794217), Color(0xfffff0d9)) >= 4.5, "Day warm gold pill")
         assertTrue(contrast(Color(0xffffd197), Color(0xff3d2f22)) >= 4.5, "Night warm gold pill")
+    }
+
+    @Test
+    fun warshToHafsAudioMappingAndMushafSpansAreExact() {
+        fun loadVerses(path: String): List<Verse> = DriverManager.getConnection("jdbc:sqlite:$path").use { c ->
+            c.createStatement().executeQuery("SELECT id, s, n, page, juz, hizb, quarter, sajda, text FROM ayah ORDER BY id").use { r ->
+                buildList {
+                    while (r.next()) add(Verse(r.getInt(1), r.getInt(2), r.getInt(3), r.getInt(4), r.getInt(5), r.getInt(6), r.getInt(7), r.getInt(8) == 1, r.getString(9)))
+                }
+            }
+        }
+        val warsh = loadVerses("src/main/assets/warsh.sqlite")
+        val hafs = loadVerses("src/main/assets/quran.sqlite")
+        val map = buildWarshToHafsMap(warsh, hafs)
+        assertEquals(warsh.size, map.size)
+        // Al-Fatiha: Warsh 1:1 is Al-Hamdu lillah -> Hafs 1:2; Warsh 1:6 & 1:7 -> Hafs 1:7
+        assertEquals(listOf(2), map[1])
+        assertEquals(listOf(3), map[2])
+        assertEquals(listOf(7), map[6])
+        assertEquals(listOf(7), map[7])
+        // Al-Baqara: Warsh 2:1 (id 8) merges Hafs 2:1 + 2:2; Warsh 2:2 (id 9) -> Hafs 2:3
+        assertEquals(listOf(1, 2), map[8])
+        assertEquals(listOf(3), map[9])
+        // Every non-Basmala Hafs verse (6235 of 6236) is covered
+        val covered = buildSet {
+            for (v in warsh) for (hn in map.getValue(v.id)) add(surahAyahKey(v.s, hn))
+        }
+        assertEquals(6235, covered.size)
+
+        // Verify page_line span parsing on both Warsh & Hafs across all 604 pages
+        for ((riwaya, pPath, verses) in listOf(
+            Triple("warsh", "src/main/assets/warsh.sqlite", warsh),
+            Triple("hafs", "src/main/assets/hafs_pages.sqlite", hafs)
+        )) {
+            val bySN = verses.associate { surahAyahKey(it.s, it.n) to it.id }
+            var spanCount = 0
+            DriverManager.getConnection("jdbc:sqlite:$pPath").use { c ->
+                c.createStatement().executeQuery("SELECT page, lineNo, kind, surah, firstVerseId, text FROM page_line ORDER BY page, lineNo").use { r ->
+                    while (r.next()) {
+                        val line = MushafLine(r.getInt(1), r.getInt(2), r.getString(3), r.getInt(4), r.getInt(5), r.getString(6))
+                        val spans = parseMushafLineSpans(line, riwaya, bySN, verses.size)
+                        for (sp in spans) {
+                            assertTrue(sp.start in 0 until sp.end && sp.end <= line.text.length, "$riwaya p=${line.page} l=${line.lineNo} $sp")
+                            assertTrue(sp.verseId in 1..verses.size, "$riwaya bad id ${sp.verseId}")
+                            spanCount++
+                        }
+                    }
+                }
+            }
+            assertTrue(spanCount > 13000, "$riwaya spanCount=$spanCount")
+        }
     }
 }

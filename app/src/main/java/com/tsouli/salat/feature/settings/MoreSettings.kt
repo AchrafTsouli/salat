@@ -1,81 +1,78 @@
 package com.tsouli.salat.feature
 
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.automirrored.outlined.VolumeOff
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.*
+import androidx.datastore.preferences.core.*
+import androidx.room.withTransaction
 import com.tsouli.salat.*
 import com.tsouli.salat.core.database.*
 import com.tsouli.salat.core.datastore.*
 import com.tsouli.salat.core.designsystem.*
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.ui.platform.LocalContext
-import androidx.datastore.preferences.core.*
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
-import android.content.Intent
-import android.net.Uri
-import androidx.compose.runtime.*
-import androidx.compose.foundation.*
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.*
-import androidx.compose.material3.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.automirrored.outlined.VolumeOff
-import androidx.compose.ui.*
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.*
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.*
 import org.json.JSONArray
 import org.json.JSONObject
-import androidx.room.withTransaction
 
-// 10.4 Reminders Settings Screen
-@Composable fun RemindersScreen(vm:PreferencesModel, p:Preferences, go:(String)->Unit) {
+@Composable fun RemindersScreen(vm: PreferencesModel, p: Preferences, go: (String) -> Unit) {
     Page {
         Panel {
-            Text(tr("Rappels des prières","تذكيرات الصلوات","Prayer reminders"), style = fonts.titleMedium)
+            Text("تذكيرات الصلوات", style = fonts.titleMedium)
             Text(
-                tr("Pour activer un rappel avant chaque prière, ouvrez le détail de la prière depuis l’onglet Prières.","لتفعيل التذكير قبل كل صلاة، افتح تفاصيل الصلاة من تبويب الصلاة.","To enable reminders before each prayer, open each prayer’s detail from the Prayers tab."),
+                "لتفعيل التذكير قبل كل صلاة، افتح تفاصيل الصلاة من تبويب الصلاة.",
                 style = fonts.bodySmall, color = colors.onSurfaceVariant
             )
-            Toggle(vm, p, "persistent", tr("Notification permanente (prochaine prière)","إشعار دائم للصلاة القادمة","Ongoing next prayer notification"))
-            Toggle(vm, p, "friday", tr("Rappel du vendredi (Al-Kahf et salawat)","تذكير الجمعة (الكهف والصلاة على النبي)","Friday reminder (Al-Kahf & salawat)"))
+            Toggle(vm, p, "persistent", "إشعار دائم للصلاة القادمة")
+            Toggle(vm, p, "friday", "تذكير الجمعة (الكهف والصلاة على النبي)")
         }
         Panel {
-            Text(tr("Adhkar, jeûnes et Coran","الأذكار والصيام والقرآن","Adhkar, fasting & Quran"), style = fonts.titleMedium)
-            Toggle(vm, p, "adhkar0", tr("Adhkar du matin (Fajr + 15 min)","أذكار الصباح (بعد الفجر بـ 15 د)","Morning adhkar (Fajr + 15 min)"))
-            Toggle(vm, p, "adhkar3", tr("Adhkar du soir (Asr + 15 min)","أذكار المساء (بعد العصر بـ 15 د)","Evening adhkar (Asr + 15 min)"))
-            Toggle(vm, p, "fastReminder", tr("Jeûnes surérogatoires (la veille)","صيام التطوع (ليلة الصيام)","Voluntary fasts (evening before)"))
-            Toggle(vm, p, "suhourReminder", tr("Suhour Ramadan (30 min avant Imsak)","السحور (قبل الإمساك بـ 30 د)","Ramadan Suhoor (30 min before Imsak)"))
-            Toggle(vm, p, "iftarReminder", tr("Iftar Ramadan (10 min avant Maghrib)","الإفطار (قبل المغرب بـ 10 د)","Ramadan Iftar (10 min before Maghrib)"))
-            Toggle(vm, p, "khatmReminder", tr("Khatm quotidien","ورد الختمة اليومي","Daily Khatm reminder"))
+            Text("الأذكار والصيام والقرآن", style = fonts.titleMedium)
+            Toggle(vm, p, "adhkar0", "أذكار الصباح (بعد الفجر بـ 15 د)")
+            Toggle(vm, p, "adhkar3", "أذكار المساء (بعد العصر بـ 15 د)")
+            Toggle(vm, p, "fastReminder", "صيام التطوع (ليلة الصيام)")
+            Toggle(vm, p, "suhourReminder", "السحور (قبل الإمساك بـ 30 د)")
+            Toggle(vm, p, "iftarReminder", "الإفطار (قبل المغرب بـ 10 د)")
+            Toggle(vm, p, "khatmReminder", "ورد الختمة اليومي")
         }
         Panel {
-            Item(Icons.AutoMirrored.Outlined.VolumeOff, tr("Silence pendant la prière","الوضع الصامت أثناء الصلاة","Silence during prayer"), click = { go("silence") })
-            Item(Icons.Outlined.Shield, tr("État du système","حالة النظام","System status"), click = { go("status") })
+            Item(Icons.AutoMirrored.Outlined.VolumeOff, "الوضع الصامت أثناء الصلاة", click = { go("silence") })
+            Item(Icons.Outlined.Shield, "حالة النظام", click = { go("status") })
         }
     }
 }
 
-// 10.5 Appearance Settings Screen
-@Composable fun AppearanceScreen(vm:PreferencesModel, p:Preferences) {
+@Composable fun AppearanceScreen(vm: PreferencesModel, p: Preferences) {
     val accent = p.value("accent", "emerald")
     val scale = p.value("fontScale", "1.0").toFloatOrNull() ?: 1f
 
     Page {
         Hero(Sky.ASR) {
-            Text(tr("Aperçu","معاينة","Preview"), style = fonts.labelMedium)
-            Text("Salat", style = fonts.headlineLarge)
-            Pill(tr("Contraste WCAG AA vérifié","تباين عالٍ مُتحقق منه","WCAG AA contrast verified"))
+            Text("معاينة", style = fonts.labelMedium)
+            Text("صلاة", style = fonts.headlineLarge)
+            Pill("تباين عالٍ مُتحقق منه")
         }
 
         Appearance(vm)
 
         Panel {
-            Text(tr("Couleur d’accent","لون التمييز","Accent color"), style = fonts.titleMedium)
+            Text("لون التمييز", style = fonts.titleMedium)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 AccentPalettes.forEach { pal ->
                     val selected = pal.id == accent
@@ -95,7 +92,7 @@ import androidx.room.withTransaction
         }
 
         Panel {
-            PairLine(tr("Taille du texte","حجم النص","Text size"), "\u2066${(scale * 100).toInt()} %\u2069")
+            PairLine("حجم النص", "\u2066${(scale * 100).toInt()} %\u2069")
             val scales = listOf("0.9" to "90%", "1.0" to "100%", "1.1" to "110%", "1.2" to "120%")
             SegmentedBar(
                 labels = scales.map { it.second },
@@ -106,8 +103,7 @@ import androidx.room.withTransaction
     }
 }
 
-// 10.6 Backup and Restore (JSON via Android SAF — works with local storage & Google Drive)
-@Composable fun BackupScreen(vm:PreferencesModel, p:Preferences) {
+@Composable fun BackupScreen(vm: PreferencesModel, p: Preferences) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var statusMsg by remember { mutableStateOf("") }
@@ -121,14 +117,14 @@ import androidx.room.withTransaction
                 val json = withContext(Dispatchers.IO) { buildBackupJson(ctx.preferences.data.first(), vm.db) }
                 withContext(Dispatchers.IO) {
                     ctx.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray(Charsets.UTF_8)) }
-                        ?: error("Cannot open output stream")
+                        ?: error("تعذر فتح الملف")
                 }
                 val stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy · HH:mm"))
                 vm.save("last_backup", stamp)
-                statusMsg = "OK · $stamp"
+                statusMsg = stamp
                 isError = false
             }.onFailure {
-                statusMsg = it.message ?: "Export error"
+                statusMsg = it.message ?: "خطأ في التصدير"
                 isError = true
             }
         }
@@ -140,13 +136,13 @@ import androidx.room.withTransaction
             runCatching {
                 val content = withContext(Dispatchers.IO) {
                     ctx.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-                        ?: error("Cannot read file")
+                        ?: error("تعذر قراءة الملف")
                 }
                 val restoredCount = withContext(Dispatchers.IO) { restoreBackupJson(content, ctx.preferences, vm.db) }
                 statusMsg = "$restoredCount"
                 isError = false
             }.onFailure {
-                statusMsg = it.message ?: "Import error"
+                statusMsg = it.message ?: "خطأ في الاستعادة"
                 isError = true
             }
         }
@@ -155,27 +151,20 @@ import androidx.room.withTransaction
     Page {
         Hero(Sky.ISHA) {
             Icon(Icons.Outlined.CloudDone, null, Modifier.size(38.dp))
-            Text(tr("Dernière sauvegarde","آخر نسخة احتياطية","Last backup"), style = fonts.labelMedium)
-            Text(
-                if (lastBackup.isEmpty()) tr("Aucune sauvegarde","لا توجد نسخة بعد","No backup yet") else lastBackup,
-                style = fonts.titleLarge
-            )
+            Text("آخر نسخة احتياطية", style = fonts.labelMedium)
+            Text(if (lastBackup.isEmpty()) "لا توجد نسخة بعد" else lastBackup, style = fonts.titleLarge)
         }
 
         Panel {
             Text(
-                tr(
-                    "Exporte vos réglages, marque-pages, suivi des prières, qada, jeûnes, adhkar, tasbih, plan de khatm et mémorisation dans un fichier JSON (stockage local ou Google Drive via le sélecteur Android).",
-                    "تصدير الإعدادات والعلامات ومتابعة الصلوات والقضاء والصيام والأذكار والتسبيح وخطة الختم والحفظ في ملف JSON (محلياً أو عبر Google Drive).",
-                    "Exports settings, bookmarks, prayer tracking, qada, fasts, adhkar, tasbih, khatm plan, and hifz to a JSON file (local storage or Google Drive via Android’s document picker)."
-                ),
+                "تصدير الإعدادات والعلامات ومتابعة الصلوات والقضاء والصيام والأذكار والتسبيح وخطة الختم والحفظ في ملف JSON (محلياً أو عبر Google Drive).",
                 style = fonts.bodySmall,
                 color = colors.onSurfaceVariant
             )
-            Action(tr("Exporter une sauvegarde (fichier / Drive)","تصدير نسخة احتياطية (ملف / Drive)","Export backup (file / Drive)")) {
+            Action("تصدير نسخة احتياطية (ملف / Drive)") {
                 exportLauncher.launch("salat-backup-${java.time.LocalDate.now()}.json")
             }
-            Action(tr("Restaurer depuis un fichier","استعادة من ملف","Restore from file"), soft = true) {
+            Action("استعادة من ملف", soft = true) {
                 importLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
             }
         }
@@ -183,8 +172,7 @@ import androidx.room.withTransaction
         if (statusMsg.isNotEmpty()) {
             Panel {
                 Text(
-                    if (isError) tr("Erreur : $statusMsg","خطأ: $statusMsg","Error: $statusMsg")
-                    else tr("Opération réussie ($statusMsg)","تمت العملية بنجاح ($statusMsg)","Success ($statusMsg)"),
+                    if (isError) "خطأ: $statusMsg" else "تمت العملية بنجاح ($statusMsg)",
                     color = if (isError) colors.error else colors.primary,
                     style = fonts.titleSmall
                 )
@@ -237,10 +225,6 @@ private suspend fun buildBackupJson(prefs: Preferences, db: SalatDb): String {
     return root.toString(2)
 }
 
-/**
- * First preference that would crash the app if restored (prayer times read these with toInt(),
- * toDouble() or ZoneId.of() at every launch), or null when all of them are usable.
- */
 internal fun invalidBackupPreference(prefs: Map<String, String>): String? {
     val gps = prefs["city"] == "gps" || prefs["city"] == "custom"
     for ((k, v) in prefs) {
@@ -259,24 +243,19 @@ internal fun invalidBackupPreference(prefs: Map<String, String>): String? {
     return null
 }
 
-/**
- * Restores a backup all or nothing: the whole file is read and checked first, the database is
- * written in one transaction, and the preferences last. A bad file changes nothing.
- */
 private suspend fun restoreBackupJson(raw: String, store: androidx.datastore.core.DataStore<Preferences>, db: SalatDb): Int {
     val root = JSONObject(raw)
-    require(root.optString("app") == "com.tsouli.salat") { "Invalid backup file" }
+    require(root.optString("app") == "com.tsouli.salat") { "ملف نسخ احتياطي غير صالح" }
     val prefs = LinkedHashMap<String, String>()
     root.optJSONObject("preferences")?.let { po ->
         val keys = po.keys()
         while (keys.hasNext()) {
             val k = keys.next()
-            // Never auto-enable regular alarms on restore unless user explicitly toggles them
-            if (k == "enabled") continue
+            if (k == "enabled" || k == "language") continue
             prefs[k] = po.getString(k)
         }
     }
-    invalidBackupPreference(prefs)?.let { throw IllegalArgumentException("Invalid backup file ($it)") }
+    invalidBackupPreference(prefs)?.let { throw IllegalArgumentException("ملف نسخ احتياطي غير صالح ($it)") }
 
     fun <T> rows(name: String, read: (JSONObject) -> T): List<T> =
         root.optJSONArray(name)?.let { arr -> List(arr.length()) { read(arr.getJSONObject(it)) } } ?: emptyList()
@@ -310,43 +289,42 @@ private suspend fun restoreBackupJson(raw: String, store: androidx.datastore.cor
         (if (khatm != null) 1 else 0) + hifz.size + bookmarks.size + (if (position != null) 1 else 0) + readingLogs.size
 }
 
-// 10.8 About & Licenses Screen
 @Composable fun AboutScreen() {
     val ctx = LocalContext.current
     var expandedLicense by remember { mutableStateOf<String?>(null) }
 
-    fun openUrl(u:String) { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u))) } }
+    fun openUrl(u: String) { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u))) } }
 
     Page {
         Hero(Sky.FAJR) {
-            Text("Salat", style = fonts.headlineLarge)
-            Text(tr("Version 1.0 · Usage personnel","الإصدار 1.0 · للاستخدام الشخصي","Version 1.0 · Personal use"), style = fonts.bodyMedium)
+            Text("صلاة", style = fonts.headlineLarge)
+            Text("الإصدار 1.0 · للاستخدام الشخصي", style = fonts.bodyMedium)
         }
 
-        Text(tr("Sources religieuses et licences","المصادر الشرعية والتراخيص","Religious sources & licenses"), style = fonts.titleMedium)
+        Text("المصادر الشرعية والتراخيص", style = fonts.titleMedium)
         Panel {
-            Item(Icons.AutoMirrored.Outlined.MenuBook, "Tanzil.net (Uthmani 1.1)", tr("Texte coranique · CC BY 3.0 (sans modification)","النص القرآني · CC BY 3.0","Quran text · CC BY 3.0"), click = { openUrl("https://tanzil.net/") })
-            Item(Icons.Outlined.TextFields, "KFGQPC Warsh 3.0 & Hafs 3.0", tr("Complexe du Roi Fahd · Mushaf 604 pages (15 lignes/page), usage non commercial","مجمع الملك فهد · مصحف ورش وحفص 604 صفحة","King Fahd Complex · 604-page Warsh & Hafs Mushaf, non-commercial"), click = { openUrl("https://qurancomplex.gov.sa/fonts/warsh") })
-            Item(Icons.Outlined.AutoStories, "Al-Tafsir al-Muyassar", tr("Complexe du Roi Fahd (via QuranEnc)","مجمع الملك فهد (عبر QuranEnc)","King Fahd Complex (via QuranEnc)"), click = { openUrl("https://quranenc.com/en/browse/arabic_moyassar") })
-            Item(Icons.Outlined.NightsStay, "Hisn al-Muslim (حصن المسلم)", tr("Saʿid al-Qahtani · binwahaf.com (usage personnel)","سعيد القحطاني · binwahaf.com","Sa'id al-Qahtani · binwahaf.com"), click = { openUrl("https://binwahaf.com/") })
-            Item(Icons.Outlined.AutoAwesome, tr("99 noms d’Allah","أسماء الله الحسنى","99 Names of Allah"), tr("Jamiʿ at-Tirmidhi · hadith 3507 (Sunnah.com)","جامع الترمذي · حديث 3507","Jami' at-Tirmidhi · hadith 3507"), click = { openUrl("https://sunnah.com/tirmidhi:3507") })
-            Item(Icons.Outlined.AutoStories, "OpenITI", tr("Sira d’Ibn Hisham, al-Fusul et Qisas al-Anbiya’ d’Ibn Kathir · CC BY-NC-SA 4.0","سيرة ابن هشام والفصول وقصص الأنبياء لابن كثير · CC BY-NC-SA 4.0","Ibn Hisham’s Sira, Ibn Kathir’s al-Fusul and Qisas al-Anbiya’ · CC BY-NC-SA 4.0"), click = { openUrl("https://openiti.org") })
-            Item(Icons.Outlined.LocalLibrary, "hadith-api (fawazahmed0)", tr("9 recueils de hadiths en arabe · Unlicense (domaine public)","تسعة كتب حديث بالعربية · Unlicense","9 Arabic hadith collections · Unlicense"), click = { openUrl("https://github.com/fawazahmed0/hadith-api") })
-            Item(Icons.Outlined.Mosque, tr("Enregistrements d’adhan","تسجيلات الأذان","Adhan recordings"), "Wikimedia Commons · " + com.tsouli.salat.scheduling.adhans.joinToString(" · ") { it.credit }, click = { openUrl("https://commons.wikimedia.org/wiki/Category:Adhan") })
-            Item(Icons.Outlined.Headphones, "EveryAyah.com", tr("Audio Coran (3 récitateurs Warsh + 5 Hafs · usage personnel)","تلاوات القرآن (3 قراء ورش + 5 حفص) · استخدام شخصي","Quran audio (3 Warsh + 5 Hafs reciters · personal use)"), click = { openUrl("https://everyayah.com/") })
+            Item(Icons.AutoMirrored.Outlined.MenuBook, "Tanzil.net (العثماني 1.1)", "النص القرآني برواية حفص · CC BY 3.0", click = { openUrl("https://tanzil.net/") })
+            Item(Icons.Outlined.TextFields, "مجمع الملك فهد (ورش 3.0 وحفص 3.0)", "مصحف المدينة المنورة 604 صفحات (15 سطراً)", click = { openUrl("https://qurancomplex.gov.sa/fonts/warsh") })
+            Item(Icons.Outlined.AutoStories, "التفسير الميسر", "مجمع الملك فهد لطباعة المصحف الشريف (عبر QuranEnc)", click = { openUrl("https://quranenc.com/en/browse/arabic_moyassar") })
+            Item(Icons.Outlined.NightsStay, "حصن المسلم", "سعيد بن علي بن وهف القحطاني · binwahaf.com", click = { openUrl("https://binwahaf.com/") })
+            Item(Icons.Outlined.AutoAwesome, "أسماء الله الحسنى", "جامع الترمذي · حديث 3507 (Sunnah.com)", click = { openUrl("https://sunnah.com/tirmidhi:3507") })
+            Item(Icons.Outlined.AutoStories, "OpenITI", "سيرة ابن هشام والفصول وقصص الأنبياء لابن كثير · CC BY-NC-SA 4.0", click = { openUrl("https://openiti.org") })
+            Item(Icons.Outlined.LocalLibrary, "hadith-api (fawazahmed0)", "تسعة كتب حديث بالعربية · Unlicense", click = { openUrl("https://github.com/fawazahmed0/hadith-api") })
+            Item(Icons.Outlined.Mosque, "تسجيلات الأذان", "Wikimedia Commons · " + com.tsouli.salat.scheduling.adhans.joinToString(" · ") { it.credit }, click = { openUrl("https://commons.wikimedia.org/wiki/Category:Adhan") })
+            Item(Icons.Outlined.Headphones, "EveryAyah.com", "تلاوات القرآن (3 قراء ورش + 5 حفص) · استخدام شخصي", click = { openUrl("https://everyayah.com/") })
         }
 
-        Text(tr("Données techniques et bibliothèques","المصادر التقنية والمكتبات","Technical sources & libraries"), style = fonts.titleMedium)
+        Text("المصادر التقنية والمكتبات", style = fonts.titleMedium)
         Panel {
-            Item(Icons.Outlined.Schedule, "Batoul Apps · adhan-kotlin", tr("Calcul astronomique hors ligne · licence MIT + calibrage Habous","حساب فلكي دون اتصال · MIT + معايرة الأوقاف","Offline astronomical calculation · MIT + Habous calibration"), click = { openUrl("https://www.habous.gov.ma/") })
-            Item(Icons.Outlined.Map, "OpenStreetMap · Overpass API", tr("Mosquées proches · licence ODbL","المساجد القريبة · ODbL","Nearby mosques · ODbL"), click = { openUrl("https://www.openstreetmap.org/copyright") })
-            Item(Icons.Outlined.FontDownload, "Manrope & Noto Sans Arabic", tr("Polices d’interface · SIL OFL 1.1","خطوط الواجهة · SIL OFL 1.1","UI fonts · SIL OFL 1.1"), click = { expandedLicense = if (expandedLicense == "tanzil") null else "tanzil" })
+            Item(Icons.Outlined.Schedule, "Batoul Apps · adhan-kotlin", "حساب فلكي دون اتصال · MIT + معايرة الأوقاف", click = { openUrl("https://www.habous.gov.ma/") })
+            Item(Icons.Outlined.Map, "OpenStreetMap · Overpass API", "المساجد القريبة · ODbL", click = { openUrl("https://www.openstreetmap.org/copyright") })
+            Item(Icons.Outlined.FontDownload, "Noto Sans Arabic", "خط الواجهة · SIL OFL 1.1", click = { expandedLicense = if (expandedLicense == "noto-sans-arabic.txt") null else "noto-sans-arabic.txt" })
         }
 
         Panel {
-            Text(tr("Textes de licences inclus","نصوص التراخيص المضمنة","Included license notices"), style = fonts.titleSmall)
+            Text("نصوص التراخيص المضمنة", style = fonts.titleSmall)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("warsh.txt" to "Warsh", "hafs.txt" to "Hafs", "tanzil.txt" to "Tanzil", "manrope.txt" to "Manrope", "noto-sans-arabic.txt" to "Noto Arabic").forEach { (file, lbl) ->
+                listOf("warsh.txt" to "ورش", "hafs.txt" to "حفص", "tanzil.txt" to "تنزيل", "noto-sans-arabic.txt" to "Noto Arabic").forEach { (file, lbl) ->
                     FilterChip(expandedLicense == file, { expandedLicense = if (expandedLicense == file) null else file }, { Text(lbl) })
                 }
             }

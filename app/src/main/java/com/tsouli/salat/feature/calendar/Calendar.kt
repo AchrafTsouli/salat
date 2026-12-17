@@ -1,58 +1,50 @@
 package com.tsouli.salat.feature
 
-import com.tsouli.salat.*
-import com.tsouli.salat.core.database.*
-import com.tsouli.salat.core.datastore.*
-import com.tsouli.salat.core.designsystem.*
-import com.tsouli.engine.*
-import androidx.datastore.preferences.core.Preferences
-import java.time.*
-import java.time.format.DateTimeFormatter
-import java.time.format.TextStyle
-import java.util.Locale
-import kotlinx.coroutines.*
-import androidx.compose.runtime.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
-import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
+import androidx.datastore.preferences.core.Preferences
+import com.tsouli.engine.*
+import com.tsouli.salat.*
+import com.tsouli.salat.core.database.*
+import com.tsouli.salat.core.datastore.*
+import com.tsouli.salat.core.designsystem.*
+import java.time.*
+import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
+import kotlinx.coroutines.*
 
-@Composable fun hijriMonthName(month:Int):String {
-    val months=tr(
-        "Mouharram/Safar/Rabi I/Rabi II/Joumada I/Joumada II/Rajab/Chaabane/Ramadan/Chawwal/Dhou al-Qiʿda/Dhou al-Hijja",
-        "محرم/صفر/ربيع الأول/ربيع الآخر/جمادى الأولى/جمادى الآخرة/رجب/شعبان/رمضان/شوال/ذو القعدة/ذو الحجة",
-        "Muharram/Safar/Rabi I/Rabi II/Jumada I/Jumada II/Rajab/Shaban/Ramadan/Shawwal/Dhul Qadah/Dhul Hijjah"
-    ).split('/')
+fun hijriMonthName(month: Int): String {
+    val months = listOf("محرم", "صفر", "ربيع الأول", "ربيع الآخر", "جمادى الأولى", "جمادى الآخرة", "رجب", "شعبان", "رمضان", "شوال", "ذو القعدة", "ذو الحجة")
     return months[(month - 1).coerceIn(0, 11)]
 }
 
-@Composable fun fastKindLabel(kind:FastKind):String = when(kind) {
-    FastKind.MON_THU -> tr("Lundi / Jeudi","الاثنين والخميس","Monday / Thursday")
-    FastKind.WHITE_DAYS -> tr("Jours blancs (13-14-15)","الأيام البيض","White days (13-15)")
-    FastKind.SHAWWAL -> tr("6 jours de Chawwal","ست من شوال","6 days of Shawwal")
-    FastKind.ARAFAT -> tr("Jour de Arafat","يوم عرفة","Day of Arafat")
-    FastKind.ASHURA -> tr("Achoura / Tasuʿa","عاشوراء وتاسوعاء","Ashura / Tasu'a")
-    FastKind.RAMADAN -> tr("Jeûne du Ramadan","صيام رمضان","Ramadan fast")
+fun fastKindLabel(kind: FastKind): String = when (kind) {
+    FastKind.MON_THU -> "الاثنين والخميس"
+    FastKind.WHITE_DAYS -> "الأيام البيض (13-14-15)"
+    FastKind.SHAWWAL -> "ست من شوال"
+    FastKind.ARAFAT -> "يوم عرفة"
+    FastKind.ASHURA -> "عاشوراء وتاسوعاء"
+    FastKind.RAMADAN -> "صيام رمضان"
 }
 
-// 7.1 Monthly Calendar (Gregorian + Hijri side-by-side)
-@Composable fun CalendarScreen(vm:PreferencesModel, p:Preferences, go:(String)->Unit) {
+@Composable fun CalendarScreen(vm: PreferencesModel, p: Preferences, go: (String) -> Unit) {
     val today = LocalDate.now()
-    val shift = (p.value("shift","0").toIntOrNull() ?: 0).coerceIn(-2, 2)
+    val shift = (p.value("shift", "0").toIntOrNull() ?: 0).coerceIn(-2, 2)
     var monthStart by remember { mutableStateOf(today.withDayOfMonth(1)) }
     val monthEnd = monthStart.withDayOfMonth(monthStart.lengthOfMonth())
-    val fasts by remember(monthStart){ vm.db.fasts().range(monthStart.toString(), monthEnd.toString()) }.collectAsState(emptyList())
-    val fastedDates = remember(fasts){ fasts.filter { it.status == "fasted" }.map { it.date }.toSet() }
-    val locale = Locale.forLanguageTag(Language.current)
-    val monthTitle = monthStart.format(DateTimeFormatter.ofPattern("MMMM yyyy", locale))
-        .replaceFirstChar { it.titlecase(locale) }
+    val fasts by remember(monthStart) { vm.db.fasts().range(monthStart.toString(), monthEnd.toString()) }.collectAsState(emptyList())
+    val fastedDates = remember(fasts) { fasts.filter { it.status == "fasted" }.map { it.date }.toSet() }
+    val monthTitle = monthStart.format(DateTimeFormatter.ofPattern("MMMM yyyy", ArabicLocale))
     val firstLunar = monthStart.lunar(shift)
     val lastLunar = monthEnd.lunar(shift)
     val hijriSpan = if (firstLunar.month == lastLunar.month) {
@@ -61,15 +53,13 @@ import androidx.compose.ui.unit.*
         "${hijriMonthName(firstLunar.month)} – ${hijriMonthName(lastLunar.month)} ${lastLunar.year}"
     }
 
-    val leadingBlanks = (monthStart.dayOfWeek.value - 1) // Mon=0..Sun=6
+    val leadingBlanks = (monthStart.dayOfWeek.value - 1)
     val totalDays = monthStart.lengthOfMonth()
-    val lang = Language.current
-    fun pick(fr:String, ar:String, en:String) = when(lang){ "ar"->ar; "en"->en; else->fr }
-    val monthEvents = remember(monthStart, shift, lang) {
+    val monthEvents = remember(monthStart, shift) {
         (0 until totalDays).flatMap { i ->
             val d = monthStart.plusDays(i.toLong())
-            val isl = islamicEventsOn(d, shift).map { Triple(d, pick(it.fr, it.ar, it.en), false) }
-            val nat = moroccanHolidaysOn(d).map { Triple(d, pick(it.fr, it.ar, it.en), true) }
+            val isl = islamicEventsOn(d, shift).map { Triple(d, it.ar, false) }
+            val nat = moroccanHolidaysOn(d).map { Triple(d, it.ar, true) }
             isl + nat
         }
     }
@@ -77,22 +67,21 @@ import androidx.compose.ui.unit.*
     Page {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton({ monthStart = monthStart.minusMonths(1) }) {
-                Icon(Icons.Outlined.ChevronLeft, tr("Mois précédent","الشهر السابق","Previous month"))
+                Icon(Icons.Outlined.ChevronRight, "الشهر السابق")
             }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(monthTitle, style = fonts.titleLarge)
                 Text(hijriSpan, style = fonts.bodySmall, color = colors.onSurfaceVariant)
             }
             IconButton({ monthStart = monthStart.plusMonths(1) }) {
-                Icon(Icons.Outlined.ChevronRight, tr("Mois suivant","الشهر التالي","Next month"))
+                Icon(Icons.Outlined.ChevronLeft, "الشهر التالي")
             }
         }
 
-        // Hijri adjustment ±1 or ±2 days (F2)
         Panel {
             PairLine(
-                tr("Ajustement hégirien","تعديل التاريخ الهجري","Hijri adjustment"),
-                if(shift > 0) "+${amount(shift,"j","ي","d")}" else amount(shift,"j","ي","d")
+                "تعديل التاريخ الهجري",
+                if (shift > 0) "+${amount(shift, "ي")}" else amount(shift, "ي")
             )
             val shifts = listOf(-2, -1, 0, 1, 2)
             SegmentedBar(
@@ -102,9 +91,8 @@ import androidx.compose.ui.unit.*
             )
         }
 
-        // Calendar grid
         Panel {
-            val dayHeaders = (1..7).map { DayOfWeek.of(it).getDisplayName(TextStyle.NARROW, locale) }
+            val dayHeaders = (1..7).map { DayOfWeek.of(it).getDisplayName(TextStyle.NARROW, ArabicLocale) }
             Row(Modifier.fillMaxWidth()) {
                 dayHeaders.forEach { h ->
                     Text(h, Modifier.weight(1f), textAlign = TextAlign.Center, style = fonts.labelSmall, color = colors.onSurfaceVariant)
@@ -170,24 +158,18 @@ import androidx.compose.ui.unit.*
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Pill("• " + tr("Jeûne conseillé","صيام مستحب","Fast"))
-                Pill("◆ " + tr("Événement","مناسبة","Event"), true)
+                Pill("• صيام مستحب")
+                Pill("◆ مناسبة", true)
             }
         }
 
-        // Quick links to 7.3 & 7.4
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(Modifier.weight(1f)) {
-                Action(tr("Événements","المناسبات","Events"), soft = true) { go("events") }
-            }
-            Box(Modifier.weight(1f)) {
-                Action(tr("Convertisseur","تحويل التاريخ","Converter"), soft = true) { go("converter") }
-            }
+            Box(Modifier.weight(1f)) { Action("المناسبات", soft = true) { go("events") } }
+            Box(Modifier.weight(1f)) { Action("تحويل التاريخ", soft = true) { go("converter") } }
         }
 
-        // Events in this month
         if (monthEvents.isNotEmpty()) {
-            Text(tr("Ce mois-ci","هذا الشهر","This month"), style = fonts.titleMedium)
+            Text("هذا الشهر", style = fonts.titleMedium)
             Panel {
                 monthEvents.forEach { (d, title, national) ->
                     Item(
@@ -202,17 +184,16 @@ import androidx.compose.ui.unit.*
     }
 }
 
-// 7.2 Day Detail Screen
-@Composable fun DayDetailScreen(vm:PreferencesModel, p:Preferences, dateIso:String) {
-    val date = remember(dateIso){ runCatching { LocalDate.parse(dateIso) }.getOrDefault(LocalDate.now()) }
-    val shift = (p.value("shift","0").toIntOrNull() ?: 0).coerceIn(-2, 2)
-    val schedule = remember(p){ p.schedule() }
-    val times = remember(schedule, date){ schedule.times(date) }
-    val islEvents = remember(date, shift){ islamicEventsOn(date, shift) }
-    val natEvents = remember(date){ moroccanHolidaysOn(date) }
-    val fasts = remember(date, shift){ recommendedFasts(date, shift) }
-    val forbidden = remember(date, shift){ date.lunar(shift).isForbiddenFast() }
-    val fastEntryList by remember(date){ vm.db.fasts().range(date.toString(), date.toString()) }.collectAsState(emptyList())
+@Composable fun DayDetailScreen(vm: PreferencesModel, p: Preferences, dateIso: String) {
+    val date = remember(dateIso) { runCatching { LocalDate.parse(dateIso) }.getOrDefault(LocalDate.now()) }
+    val shift = (p.value("shift", "0").toIntOrNull() ?: 0).coerceIn(-2, 2)
+    val schedule = remember(p) { p.schedule() }
+    val times = remember(schedule, date) { schedule.times(date) }
+    val islEvents = remember(date, shift) { islamicEventsOn(date, shift) }
+    val natEvents = remember(date) { moroccanHolidaysOn(date) }
+    val fasts = remember(date, shift) { recommendedFasts(date, shift) }
+    val forbidden = remember(date, shift) { date.lunar(shift).isForbiddenFast() }
+    val fastEntryList by remember(date) { vm.db.fasts().range(date.toString(), date.toString()) }.collectAsState(emptyList())
     val fastEntry = fastEntryList.firstOrNull()
     val scope = rememberCoroutineScope()
 
@@ -220,12 +201,8 @@ import androidx.compose.ui.unit.*
         Hero(Sky.DOHR) {
             Text(date.pretty(), style = fonts.labelMedium)
             Text(date.hijri(shift), style = fonts.headlineMedium)
-            islEvents.forEach { ev ->
-                Pill(tr(ev.fr, ev.ar, ev.en), true)
-            }
-            natEvents.forEach { ev ->
-                Pill(tr(ev.fr, ev.ar, ev.en))
-            }
+            islEvents.forEach { ev -> Pill(ev.ar, true) }
+            natEvents.forEach { ev -> Pill(ev.ar) }
             if (fasts.isNotEmpty()) {
                 Pill(fasts.map { fastKindLabel(it) }.joinToString(" · "))
             }
@@ -236,7 +213,7 @@ import androidx.compose.ui.unit.*
                 val fasted = fastEntry?.status == "fasted"
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(tr("Jeûne effectué ce jour","صيام هذا اليوم","Fasted on this day"), style = fonts.titleSmall)
+                        Text("صيام هذا اليوم", style = fonts.titleSmall)
                         if (fasts.isNotEmpty()) {
                             Text(fastKindLabel(fasts.first()), style = fonts.bodySmall, color = colors.onSurfaceVariant)
                         }
@@ -255,13 +232,13 @@ import androidx.compose.ui.unit.*
             }
         } else {
             Panel {
-                Text(tr("Jour où le jeûne est interdit (Aïd / jours de Tachriq).","يوم يحرم فيه الصيام (العيد أو أيام التشريق).","Fasting is forbidden on this day (Eid / Tashriq)."), style = fonts.bodySmall, color = colors.onSurfaceVariant)
+                Text("يوم يحرم فيه الصيام (العيد أو أيام التشريق).", style = fonts.bodySmall, color = colors.onSurfaceVariant)
             }
         }
 
-        Text(tr("Horaires de ce jour","مواقيت هذا اليوم","Prayer times for this day"), style = fonts.titleMedium)
+        Text("مواقيت هذا اليوم", style = fonts.titleMedium)
         Panel {
-            PairLine(tr("Imsak","الإمساك","Imsak"), times.imsak().hm())
+            PairLine("الإمساك", times.imsak().hm())
             times.forEachIndexed { i, t ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(sunIcons[i], null, tint = colors.primary)
@@ -274,13 +251,12 @@ import androidx.compose.ui.unit.*
     }
 }
 
-// 7.3 Upcoming Events Screen
-@Composable fun EventsScreen(p:Preferences, go:(String)->Unit) {
+@Composable fun EventsScreen(p: Preferences, go: (String) -> Unit) {
     val today = LocalDate.now()
-    val shift = (p.value("shift","0").toIntOrNull() ?: 0).coerceIn(-2, 2)
-    val islamic = remember(today, shift){ upcomingIslamicEvents(today, shift) }
-    val moroccan = remember(today, shift){ upcomingMoroccanHolidays(today, shift) }
-    val nextFasts = remember(today, shift){
+    val shift = (p.value("shift", "0").toIntOrNull() ?: 0).coerceIn(-2, 2)
+    val islamic = remember(today, shift) { upcomingIslamicEvents(today, shift) }
+    val moroccan = remember(today, shift) { upcomingMoroccanHolidays(today, shift) }
+    val nextFasts = remember(today, shift) {
         (0L..30L).map { today.plusDays(it) }
             .mapNotNull { d ->
                 val reasons = recommendedFasts(d, shift)
@@ -294,23 +270,15 @@ import androidx.compose.ui.unit.*
     Page {
         firstEvent?.let { ev ->
             Hero(Sky.MAGHRIB) {
-                Text(tr("Prochain événement","المناسبة القادمة","Next event"), style = fonts.labelMedium)
-                Text(tr(ev.fr, ev.ar, ev.en), style = fonts.headlineMedium)
+                Text("المناسبة القادمة", style = fonts.labelMedium)
+                Text(ev.ar, style = fonts.headlineMedium)
                 Text(ev.date.pretty(), style = fonts.bodySmall)
-                Pill(
-                    if (ev.daysUntil == 0L) tr("Aujourd’hui","اليوم","Today")
-                    else tr("Dans ${ev.daysUntil} jours","بعد ${ev.daysUntil} يوماً","In ${ev.daysUntil} days"),
-                    true
-                )
+                Pill(if (ev.daysUntil == 0L) "اليوم" else "بعد ${ev.daysUntil} يوماً", true)
             }
         }
 
         SegmentedBar(
-            labels = listOf(
-                tr("Islamiques","إسلامية","Islamic"),
-                tr("Maroc","المغرب","Morocco"),
-                tr("Jeûnes","الصيام","Fasts")
-            ),
+            labels = listOf("إسلامية", "المغرب", "الصيام"),
             selectedIndex = tab,
             onSelect = { tab = it }
         )
@@ -320,21 +288,21 @@ import androidx.compose.ui.unit.*
                 0 -> islamic.forEach { ev ->
                     Item(
                         if (ev.major) Icons.Outlined.AutoAwesome else Icons.Outlined.CalendarMonth,
-                        tr(ev.fr, ev.ar, ev.en),
+                        ev.ar,
                         "${ev.date.pretty()} · ${ev.date.hijri(shift)}",
                         click = { go("dayDetail-${ev.date}") }
                     ) {
-                        Pill(if (ev.daysUntil == 0L) tr("Aujourd’hui","اليوم","Today") else "\u2066J−${ev.daysUntil}\u2069", ev.major)
+                        Pill(if (ev.daysUntil == 0L) "اليوم" else "بعد ${ev.daysUntil} ي", ev.major)
                     }
                 }
                 1 -> moroccan.forEach { ev ->
                     Item(
                         Icons.Outlined.Flag,
-                        tr(ev.fr, ev.ar, ev.en),
+                        ev.ar,
                         ev.date.pretty(),
                         click = { go("dayDetail-${ev.date}") }
                     ) {
-                        Pill(if (ev.daysUntil == 0L) tr("Aujourd’hui","اليوم","Today") else "\u2066J−${ev.daysUntil}\u2069")
+                        Pill(if (ev.daysUntil == 0L) "اليوم" else "بعد ${ev.daysUntil} ي")
                     }
                 }
                 else -> nextFasts.forEach { (d, reasons) ->
@@ -345,7 +313,7 @@ import androidx.compose.ui.unit.*
                         "${d.pretty()} · ${d.hijri(shift)}",
                         click = { go("dayDetail-$d") }
                     ) {
-                        Pill(if (diff == 0L) tr("Aujourd’hui","اليوم","Today") else "\u2066J−$diff\u2069")
+                        Pill(if (diff == 0L) "اليوم" else "بعد $diff ي")
                     }
                 }
             }
@@ -353,18 +321,17 @@ import androidx.compose.ui.unit.*
     }
 }
 
-// 7.4 Date Converter (Gregorian <-> Hijri)
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable fun ConverterScreen(p:Preferences, go:(String)->Unit) {
-    val shift = (p.value("shift","0").toIntOrNull() ?: 0).coerceIn(-2, 2)
+@Composable fun ConverterScreen(p: Preferences, go: (String) -> Unit) {
+    val shift = (p.value("shift", "0").toIntOrNull() ?: 0).coerceIn(-2, 2)
     val today = LocalDate.now()
     var gDate by remember { mutableStateOf(today) }
-    val lDate = remember(gDate, shift){ gDate.lunar(shift) }
+    val lDate = remember(gDate, shift) { gDate.lunar(shift) }
     var showDatePicker by remember { mutableStateOf(false) }
 
-    var hYearText by remember(lDate){ mutableStateOf(lDate.year.toString()) }
-    var hMonth by remember(lDate){ mutableIntStateOf(lDate.month) }
-    var hDay by remember(lDate){ mutableIntStateOf(lDate.day) }
+    var hYearText by remember(lDate) { mutableStateOf(lDate.year.toString()) }
+    var hMonth by remember(lDate) { mutableIntStateOf(lDate.month) }
+    var hDay by remember(lDate) { mutableIntStateOf(lDate.day) }
     var errorMsg by remember { mutableStateOf(false) }
 
     if (showDatePicker) {
@@ -379,11 +346,9 @@ import androidx.compose.ui.unit.*
                         errorMsg = false
                     }
                     showDatePicker = false
-                }) { Text(tr("Valider","تأكيد","OK")) }
+                }) { Text("تأكيد") }
             },
-            dismissButton = {
-                TextButton({ showDatePicker = false }) { Text(tr("Annuler","إلغاء","Cancel")) }
-            }
+            dismissButton = { TextButton({ showDatePicker = false }) { Text("إلغاء") } }
         ) {
             DatePicker(state = pickerState)
         }
@@ -399,34 +364,29 @@ import androidx.compose.ui.unit.*
             Column(Modifier.padding(vertical = 6.dp, horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(label, style = fonts.labelSmall, color = colors.onSurfaceVariant, maxLines = 1)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                    IconButton(onClick = onMinus, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Outlined.Remove, null, Modifier.size(16.dp))
-                    }
+                    IconButton(onClick = onMinus, modifier = Modifier.size(32.dp)) { Icon(Icons.Outlined.Remove, null, Modifier.size(16.dp)) }
                     Text(value, style = fonts.titleSmall.tnum(), maxLines = 1)
-                    IconButton(onClick = onPlus, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Outlined.Add, null, Modifier.size(16.dp))
-                    }
+                    IconButton(onClick = onPlus, modifier = Modifier.size(32.dp)) { Icon(Icons.Outlined.Add, null, Modifier.size(16.dp)) }
                 }
             }
         }
     }
 
     Page {
-        // Gregorian -> Hijri
         Panel {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(tr("Date grégorienne","التاريخ الميلادي","Gregorian date"), style = fonts.titleMedium)
+                Text("التاريخ الميلادي", style = fonts.titleMedium)
                 TextButton({ showDatePicker = true }) {
                     Icon(Icons.Outlined.CalendarMonth, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text(tr("Choisir","اختيار","Pick"))
+                    Text("اختيار")
                 }
             }
             Text(gDate.pretty(), style = fonts.headlineMedium.tnum(), color = colors.primary)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CompactStepper(tr("Jour","اليوم","Day"), "${gDate.dayOfMonth}", { gDate = gDate.minusDays(1) }, { gDate = gDate.plusDays(1) }, Modifier.weight(1f))
-                CompactStepper(tr("Mois","الشهر","Month"), "${gDate.monthValue}", { gDate = gDate.minusMonths(1) }, { gDate = gDate.plusMonths(1) }, Modifier.weight(1f))
-                CompactStepper(tr("Année","السنة","Year"), "${gDate.year}", { gDate = gDate.minusYears(1) }, { gDate = gDate.plusYears(1) }, Modifier.weight(1f))
+                CompactStepper("اليوم", "${gDate.dayOfMonth}", { gDate = gDate.minusDays(1) }, { gDate = gDate.plusDays(1) }, Modifier.weight(1f))
+                CompactStepper("الشهر", "${gDate.monthValue}", { gDate = gDate.minusMonths(1) }, { gDate = gDate.plusMonths(1) }, Modifier.weight(1f))
+                CompactStepper("السنة", "${gDate.year}", { gDate = gDate.minusYears(1) }, { gDate = gDate.plusYears(1) }, Modifier.weight(1f))
             }
         }
 
@@ -436,23 +396,22 @@ import androidx.compose.ui.unit.*
             }
         }
 
-        // Hijri -> Gregorian
         Panel {
-            Text(tr("Date hégirienne","التاريخ الهجري","Hijri date"), style = fonts.titleMedium)
+            Text("التاريخ الهجري", style = fonts.titleMedium)
             Text(gDate.hijri(shift), style = fonts.headlineMedium.tnum(), color = colors.primary)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     hYearText,
                     { hYearText = it.filter(Char::isDigit).take(4) },
                     Modifier.weight(1f),
-                    label = { Text(tr("Année","السنة","Year")) },
+                    label = { Text("السنة") },
                     singleLine = true
                 )
-                CompactStepper(tr("Mois","الشهر","Month"), "$hMonth", { hMonth = if (hMonth > 1) hMonth - 1 else 12 }, { hMonth = if (hMonth < 12) hMonth + 1 else 1 }, Modifier.weight(1f))
-                CompactStepper(tr("Jour","اليوم","Day"), "$hDay", { hDay = if (hDay > 1) hDay - 1 else 30 }, { hDay = if (hDay < 30) hDay + 1 else 1 }, Modifier.weight(1f))
+                CompactStepper("الشهر", "$hMonth", { hMonth = if (hMonth > 1) hMonth - 1 else 12 }, { hMonth = if (hMonth < 12) hMonth + 1 else 1 }, Modifier.weight(1f))
+                CompactStepper("اليوم", "$hDay", { hDay = if (hDay > 1) hDay - 1 else 30 }, { hDay = if (hDay < 30) hDay + 1 else 1 }, Modifier.weight(1f))
             }
-            if (errorMsg) Text(tr("Date hégirienne invalide","تاريخ هجري غير صالح","Invalid Hijri date"), color = colors.error, style = fonts.bodySmall)
-            Action(tr("Convertir vers grégorien","تحويل إلى ميلادي","Convert to Gregorian"), soft = true) {
+            if (errorMsg) Text("تاريخ هجري غير صالح", color = colors.error, style = fonts.bodySmall)
+            Action("تحويل إلى ميلادي", soft = true) {
                 val y = hYearText.toIntOrNull()
                 if (y != null) {
                     runCatching {
@@ -465,12 +424,8 @@ import androidx.compose.ui.unit.*
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(Modifier.weight(1f)) {
-                Action(tr("Aujourd’hui","اليوم","Today"), soft = true) { gDate = today; errorMsg = false }
-            }
-            Box(Modifier.weight(1f)) {
-                Action(tr("Voir ce jour","عرض اليوم","View day")) { go("dayDetail-$gDate") }
-            }
+            Box(Modifier.weight(1f)) { Action("اليوم", soft = true) { gDate = today; errorMsg = false } }
+            Box(Modifier.weight(1f)) { Action("عرض اليوم") { go("dayDetail-$gDate") } }
         }
     }
 }

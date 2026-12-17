@@ -1,5 +1,5 @@
 <resources>
-    <string name="shortcut_quran">Coran · Reprendre</string>
-    <string name="shortcut_qibla">Qibla</string>
-    <string name="shortcut_tasbih">Tasbih</string>
+    <string name="shortcut_quran">القرآن · متابعة</string>
+    <string name="shortcut_qibla">القبلة</string>
+    <string name="shortcut_tasbih">التسبيح</string>
 </resources>

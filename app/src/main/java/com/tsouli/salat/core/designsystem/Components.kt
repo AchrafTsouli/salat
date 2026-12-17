@@ -137,7 +137,7 @@ fun TextStyle.tnum(): TextStyle = copy(fontFeatureSettings = "tnum")
 
 @Composable fun Toolbar(label:String, back:(() -> Unit)? = null, actions:@Composable RowScope.() -> Unit = {}) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        if(back != null) IconButton(back) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, tr("Retour","رجوع","Back")) }
+        if(back != null) IconButton(back) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "رجوع") }
         Text(label, Modifier.weight(1f), style = fonts.headlineMedium)
         actions()
     }
@@ -226,14 +226,14 @@ fun TextStyle.tnum(): TextStyle = copy(fontFeatureSettings = "tnum")
                 onClick = toggle,
                 colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = colors.primaryContainer, contentColor = colors.onPrimaryContainer)
             ) {
-                Icon(if(playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow, if(playing) "Pause" else "Play")
+                Icon(if(playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow, if(playing) "إيقاف مؤقت" else "تشغيل")
             }
             Column(Modifier.weight(1f)) {
                 Text(label, style = fonts.titleSmall, maxLines = 1)
                 Text(artist, style = fonts.bodySmall, color = colors.onSurfaceVariant, maxLines = 1)
             }
-            IconButton(next) { Icon(Icons.Outlined.SkipNext, tr("Suivant","التالي","Next")) }
-            IconButton(close) { Icon(Icons.Outlined.Close, tr("Fermer","إغلاق","Close")) }
+            IconButton(next) { Icon(Icons.Outlined.SkipNext, "التالي") }
+            IconButton(close) { Icon(Icons.Outlined.Close, "إغلاق") }
         }
     }
 }

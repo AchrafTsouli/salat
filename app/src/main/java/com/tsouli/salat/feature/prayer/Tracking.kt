@@ -1,32 +1,30 @@
 package com.tsouli.salat.feature
 
-import com.tsouli.salat.*
-import com.tsouli.salat.core.database.*
-import com.tsouli.salat.core.datastore.*
-import com.tsouli.salat.core.designsystem.*
-import com.tsouli.engine.*
-import androidx.datastore.preferences.core.Preferences
-import java.time.*
-import java.time.format.DateTimeFormatter
-import java.time.format.TextStyle
-import java.util.Locale
-import kotlinx.coroutines.*
-import kotlin.math.roundToInt
-import androidx.compose.runtime.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
-import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
+import androidx.datastore.preferences.core.Preferences
+import com.tsouli.engine.*
+import com.tsouli.salat.*
+import com.tsouli.salat.core.database.*
+import com.tsouli.salat.core.datastore.*
+import com.tsouli.salat.core.designsystem.*
+import java.time.*
+import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
+import kotlin.math.roundToInt
+import kotlinx.coroutines.*
 
-// 2.6 Prayer Tracking (Weekly Grid + 1-tap Suivi -> Qada link)
-@Composable fun PrayerTrackingScreen(vm:PreferencesModel, p:Preferences, go:(String)->Unit) {
+@Composable fun PrayerTrackingScreen(vm: PreferencesModel, p: Preferences, go: (String) -> Unit) {
     val today = LocalDate.now()
     var weekStart by remember { mutableStateOf(today.with(DayOfWeek.MONDAY)) }
     val weekEnd = weekStart.plusDays(6)
@@ -34,16 +32,15 @@ import androidx.compose.ui.unit.*
     val logs by remember(weekStart) { vm.db.logs().range(weekStart.toString(), weekEnd.toString()) }.collectAsState(emptyList())
     val qadaRows by remember { vm.db.qada().allFlow() }.collectAsState(emptyList())
     val logMap = remember(logs) { logs.associateBy { it.date to it.prayer } }
-    val locale = Locale.forLanguageTag(Language.current)
-    val fmt = remember(locale) { DateTimeFormatter.ofPattern("d MMM", locale) }
+    val fmt = remember { DateTimeFormatter.ofPattern("d MMM", ArabicLocale) }
     val scope = rememberCoroutineScope()
     var missedPromptPrayer by remember { mutableStateOf<Int?>(null) }
 
-    val validCount = days.sumOf { d -> prayers.count { pr -> logMap[d.toString() to pr]?.status in setOf("done","group","late") } }
+    val validCount = days.sumOf { d -> prayers.count { pr -> logMap[d.toString() to pr]?.status in setOf("done", "group", "late") } }
     val perfectWeek = validCount == 35
     val emptyDays = days.filter { d -> !d.isAfter(today) && prayers.none { pr -> logMap[d.toString() to pr] != null } }
 
-    fun nextStatus(cur:String?):String? = when(cur) {
+    fun nextStatus(cur: String?): String? = when (cur) {
         null -> "done"
         "done" -> "group"
         "group" -> "late"
@@ -53,10 +50,10 @@ import androidx.compose.ui.unit.*
 
     Page {
         SegmentedBar(
-            labels = listOf(tr("Suivi","المتابعة","Track"), tr("Stats","الإحصاء","Stats"), tr("Qada","القضاء","Qada"), tr("Voyage","السفر","Travel")),
+            labels = listOf("المتابعة", "الإحصاء", "القضاء", "السفر"),
             selectedIndex = 0,
             onSelect = { idx ->
-                when(idx) {
+                when (idx) {
                     1 -> go("prayerStats")
                     2 -> go("qada")
                     3 -> go("travel")
@@ -66,7 +63,7 @@ import androidx.compose.ui.unit.*
 
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton({ weekStart = weekStart.minusWeeks(1) }) {
-                Icon(Icons.Outlined.ChevronLeft, tr("Semaine précédente","الأسبوع السابق","Previous week"))
+                Icon(Icons.Outlined.ChevronRight, "الأسبوع السابق")
             }
             Text(
                 "${weekStart.format(fmt)} – ${weekEnd.format(fmt)}",
@@ -75,16 +72,15 @@ import androidx.compose.ui.unit.*
                 style = fonts.titleMedium.tnum()
             )
             IconButton({ weekStart = weekStart.plusWeeks(1) }) {
-                Icon(Icons.Outlined.ChevronRight, tr("Semaine suivante","الأسبوع التالي","Next week"))
+                Icon(Icons.Outlined.ChevronLeft, "الأسبوع التالي")
             }
         }
 
-        // Smart Suivi -> Qada quick action when a prayer is marked missed
         missedPromptPrayer?.let { pr ->
             Surface(shape = RoundedCornerShape(16.dp), color = extras.warmBg, border = BorderStroke(1.dp, extras.gold.copy(alpha = 0.45f))) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        tr("${name(pr)} manquée : ajouter au Qada ?","فاتت ${name(pr)}: إضافتها للقضاء؟","${name(pr)} missed: add to Qada?"),
+                        "فاتت ${name(pr)}: إضافتها للقضاء؟",
                         Modifier.weight(1f),
                         style = fonts.bodySmall,
                         color = extras.warmFg
@@ -95,15 +91,15 @@ import androidx.compose.ui.unit.*
                             vm.db.qada().save(QadaCounter(pr, cur + 1))
                             missedPromptPrayer = null
                         }
-                    }) { Text("+1 Qada", color = extras.warmFg) }
+                    }) { Text("+1 قضاء", color = extras.warmFg) }
                 }
             }
         }
 
         if (perfectWeek) {
-            Pill(tr("Semaine parfaite · 35 / 35","أسبوع مكتمل · 35 / 35","Perfect week · 35 / 35"))
+            Pill("أسبوع مكتمل · 35 / 35")
         } else if (emptyDays.isNotEmpty()) {
-            Pill(tr("${emptyDays.size} jour(s) à compléter","${emptyDays.size} أيام غير مسجلة","${emptyDays.size} day(s) to log"), true)
+            Pill("${emptyDays.size} أيام غير مسجلة", true)
         }
 
         Panel {
@@ -111,7 +107,7 @@ import androidx.compose.ui.unit.*
                 Spacer(Modifier.width(42.dp))
                 prayers.forEach { pr ->
                     Text(
-                        name(pr).take(4),
+                        shortPrayerName(pr),
                         Modifier.weight(1f),
                         textAlign = TextAlign.Center,
                         style = fonts.labelSmall,
@@ -129,7 +125,7 @@ import androidx.compose.ui.unit.*
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.width(42.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(d.dayOfWeek.getDisplayName(TextStyle.SHORT, locale).take(3), style = fonts.labelSmall, color = colors.onSurfaceVariant)
+                        Text(d.dayOfWeek.getDisplayName(TextStyle.SHORT, ArabicLocale), style = fonts.labelSmall, color = colors.onSurfaceVariant, maxLines = 1)
                         Text(d.dayOfMonth.toString(), style = fonts.titleSmall.tnum())
                     }
                     prayers.forEach { pr ->
@@ -164,35 +160,33 @@ import androidx.compose.ui.unit.*
         }
 
         Panel {
-            Text(tr("Touchez une case pour changer l’état :","المس أي خانة لتغيير الحالة:","Tap a cell to cycle status:"), style = fonts.bodySmall, color = colors.onSurfaceVariant)
+            Text("المس أي خانة لتغيير الحالة:", style = fonts.bodySmall, color = colors.onSurfaceVariant)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Icon(Icons.Outlined.Check, null, Modifier.size(16.dp), tint = colors.primary)
-                    Text(tr("Faite","مكتملة","Done"), style = fonts.labelSmall)
+                    Text("في وقتها", style = fonts.labelSmall)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Icon(Icons.Outlined.Groups, null, Modifier.size(16.dp), tint = colors.primary)
-                    Text(tr("Groupe","جماعة","Group"), style = fonts.labelSmall)
+                    Text("جماعة", style = fonts.labelSmall)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Icon(Icons.Outlined.Schedule, null, Modifier.size(16.dp), tint = extras.warmFg)
-                    Text(tr("Retard","متأخرة","Late"), style = fonts.labelSmall)
+                    Text("متأخرة", style = fonts.labelSmall)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Icon(Icons.Outlined.Close, null, Modifier.size(16.dp), tint = colors.error)
-                    Text(tr("Manquée","فائتة","Missed"), style = fonts.labelSmall)
+                    Text("فائتة", style = fonts.labelSmall)
                 }
             }
         }
     }
 }
 
-// 2.7 Prayer Statistics + 30-day Regularity Heatmap
-@Composable fun PrayerStatsScreen(vm:PreferencesModel) {
+@Composable fun PrayerStatsScreen(vm: PreferencesModel) {
     val today = LocalDate.now()
     var monthMode by remember { mutableStateOf(false) }
     val allLogs by remember { vm.db.logs().allFlow() }.collectAsState(emptyList())
-    val locale = Locale.forLanguageTag(Language.current)
 
     val spanDays = if (monthMode) 30 else 7
     val start = today.minusDays((spanDays - 1).toLong())
@@ -229,27 +223,24 @@ import androidx.compose.ui.unit.*
 
     Page {
         SegmentedBar(
-            labels = listOf(tr("Semaine (7 j)","الأسبوع (7 ي)","Week (7 d)"), tr("Mois (30 j)","الشهر (30 ي)","Month (30 d)")),
-            selectedIndex = if(monthMode) 1 else 0,
+            labels = listOf("الأسبوع (7 ي)", "الشهر (30 ي)"),
+            selectedIndex = if (monthMode) 1 else 0,
             onSelect = { monthMode = it == 1 }
         )
 
         if (allLogs.isEmpty()) {
-            Notice(
-                tr("Aucune donnée","لا توجد بيانات","No data yet"),
-                tr("Validez une prière pour voir votre progression et votre série.","سجّل صلاة لرؤية تقدمك وسلسلتك.","Check off a prayer to see your progress and streak.")
-            )
+            Notice("لا توجد بيانات", "سجّل صلاة لرؤية تقدمك وسلسلتك.")
             return@Page
         }
 
         Hero(Sky.ASR) {
-            Text(tr("Prières accomplies","صلوات مكتملة","Prayers completed"), style = fonts.labelMedium)
+            Text("صلوات مكتملة", style = fonts.labelMedium)
             Text("\u2066$totalCompleted / $maxPossible\u2069", style = fonts.headlineLarge.copy(fontSize = 38.sp).tnum())
             Pill(amount(rate, "%"))
         }
 
         val last7 = remember(today) { (0L..6L).map { today.minusDays(6 - it) } }
-        Text(tr("7 derniers jours","آخر 7 أيام","Last 7 days"), style = fonts.titleMedium)
+        Text("آخر 7 أيام", style = fonts.titleMedium)
         Panel {
             Row(
                 Modifier.fillMaxWidth().height(135.dp),
@@ -270,14 +261,14 @@ import androidx.compose.ui.unit.*
                                     RoundedCornerShape(7.dp)
                                 )
                         )
-                        Text(d.dayOfWeek.getDisplayName(TextStyle.NARROW, locale), style = fonts.labelSmall, color = colors.onSurfaceVariant)
+                        Text(d.dayOfWeek.getDisplayName(TextStyle.NARROW, ArabicLocale), style = fonts.labelSmall, color = colors.onSurfaceVariant)
                     }
                 }
             }
         }
 
         ActivityHeatmap(
-            title = tr("Régularité · 30 derniers jours","الانتظام · آخر 30 يوماً","Consistency · Last 30 days"),
+            title = "الانتظام · آخر 30 يوماً",
             values = last30Counts,
             maxPerDay = 5
         )
@@ -285,27 +276,26 @@ import androidx.compose.ui.unit.*
         Panel {
             Item(
                 Icons.Outlined.LocalFireDepartment,
-                tr("Série en cours","الأيام المتتالية","Current streak"),
-                tr("Jours complets (5/5) sans prière manquée","أيام كاملة دون صلاة فائتة","Complete 5/5 days in a row")
+                "الأيام المتتالية",
+                "أيام كاملة (5/5) دون صلاة فائتة"
             ) {
-                Pill(amount(streak, "j", "ي", "d"), streak > 0)
+                Pill(amount(streak, "ي"), streak > 0)
             }
-            PairLine(tr("À l’heure","في وقتها","On time"), amount(doneOnTime))
-            PairLine(tr("En groupe","في جماعة","In congregation"), amount(inGroup))
-            PairLine(tr("En retard","متأخرة","Late"), amount(late))
-            PairLine(tr("Manquées","فائتة","Missed"), amount(missed))
+            PairLine("في وقتها", amount(doneOnTime))
+            PairLine("في جماعة", amount(inGroup))
+            PairLine("متأخرة", amount(late))
+            PairLine("فائتة", amount(missed))
         }
     }
 }
 
-// 2.8 Qada (Make-up prayers counter)
-@Composable fun QadaScreen(vm:PreferencesModel) {
+@Composable fun QadaScreen(vm: PreferencesModel) {
     val rows by remember { vm.db.qada().allFlow() }.collectAsState(emptyList())
     val byPrayer = remember(rows) { rows.associate { it.prayer to it.count } }
     val total = prayers.sumOf { byPrayer[it] ?: 0 }
     val scope = rememberCoroutineScope()
 
-    fun update(pr:Int, delta:Int) {
+    fun update(pr: Int, delta: Int) {
         val next = ((byPrayer[pr] ?: 0) + delta).coerceAtLeast(0)
         scope.launch { vm.db.qada().save(QadaCounter(pr, next)) }
     }
@@ -319,9 +309,9 @@ import androidx.compose.ui.unit.*
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Icon(Icons.Outlined.CheckCircle, null, Modifier.size(48.dp), tint = colors.primary)
-                    Text(tr("Tout est à jour","اكتمل القضاء","All caught up"), style = fonts.headlineMedium)
+                    Text("اكتمل القضاء", style = fonts.headlineMedium)
                     Text(
-                        tr("Aucune prière à rattraper pour le moment.","لا توجد صلوات للقضاء حالياً.","No make-up prayers remaining."),
+                        "لا توجد صلوات للقضاء حالياً.",
                         color = colors.onSurfaceVariant,
                         textAlign = TextAlign.Center
                     )
@@ -329,7 +319,7 @@ import androidx.compose.ui.unit.*
             }
         } else {
             Hero(Sky.FAJR) {
-                Text(tr("Prières à rattraper","صلوات للقضاء","Make-up prayers"), style = fonts.labelMedium)
+                Text("صلوات للقضاء", style = fonts.labelMedium)
                 Text(amount(total), style = fonts.headlineLarge.copy(fontSize = 42.sp).tnum())
             }
         }
@@ -342,11 +332,11 @@ import androidx.compose.ui.unit.*
                     Spacer(Modifier.width(12.dp))
                     Text(name(pr), Modifier.weight(1f), style = fonts.titleMedium)
                     IconButton({ update(pr, -1) }, enabled = count > 0) {
-                        Icon(Icons.Outlined.Remove, tr("Retirer","إنقاص","Decrease"))
+                        Icon(Icons.Outlined.Remove, "إنقاص")
                     }
                     Text(amount(count), Modifier.widthIn(min = 32.dp), textAlign = TextAlign.Center, style = fonts.titleMedium.tnum(), color = colors.primary)
                     IconButton({ update(pr, +1) }) {
-                        Icon(Icons.Outlined.Add, tr("Ajouter","زيادة","Increase"))
+                        Icon(Icons.Outlined.Add, "زيادة")
                     }
                 }
             }
@@ -354,8 +344,7 @@ import androidx.compose.ui.unit.*
     }
 }
 
-// 2.9 Travel Mode (Qasr / Jam' beyond 80 km from Home)
-@Composable fun TravelModeScreen(vm:PreferencesModel, p:Preferences) {
+@Composable fun TravelModeScreen(vm: PreferencesModel, p: Preferences) {
     val currentPlace = p.schedule().place
     val homeCode = p.value("home_city", cities.first().code.toString())
     val homePlace = cities.find { it.code.toString() == homeCode } ?: cities.first()
@@ -369,39 +358,32 @@ import androidx.compose.ui.unit.*
     Page {
         Hero(Sky.DOHR) {
             Icon(Icons.Outlined.Flight, null, Modifier.size(34.dp))
-            Text(amount(distanceKm.roundToInt(), "km", "كم"), style = fonts.headlineLarge.copy(fontSize = 38.sp).tnum())
-            Text(
-                tr("Depuis ","من ","From ") + (if (Language.current == "ar") homePlace.arabic else homePlace.name),
-                style = fonts.bodyMedium
-            )
-            Pill(
-                if (active) tr("Mode voyage actif (≥ 80 km)","وضع السفر نشط","Travel mode active")
-                else tr("Au domicile (< 80 km)","في الإقامة (< 80 كم)","At home (< 80 km)"),
-                active
-            )
+            Text(amount(distanceKm.roundToInt(), "كم"), style = fonts.headlineLarge.copy(fontSize = 38.sp).tnum())
+            Text("من ${homePlace.arabic}", style = fonts.bodyMedium)
+            Pill(if (active) "وضع السفر نشط (≥ 80 كم)" else "في الإقامة (< 80 كم)", active)
         }
 
         Panel {
-            Toggle(vm, p, "travel_mode", tr("Activer manuellement le mode voyage","تفعيل وضع السفر يدوياً","Manually enable travel mode"))
+            Toggle(vm, p, "travel_mode", "تفعيل وضع السفر يدوياً")
             Text(
-                tr("S’active automatiquement au-delà de 80 km de votre domicile.","يتفعّل تلقائياً عند تجاوز 80 كم من منزلك.","Activates automatically beyond 80 km from home."),
+                "يتفعّل تلقائياً عند تجاوز 80 كم من مدينة إقامتك.",
                 style = fonts.bodySmall,
                 color = colors.onSurfaceVariant
             )
         }
 
         Panel {
-            Text(tr("Options de voyage","أحكام السفر","Travel options"), style = fonts.titleMedium)
-            Toggle(vm, p, "travel_qasr", tr("Qasr · Raccourcir (Dohr, Asr, Icha : 2 rakaʿat)","قصر الصلاة (الظهر والعصر والعشاء ركعتان)","Qasr · Shorten (Dhuhr, Asr, Isha to 2 rak'at)"), default = true)
-            Toggle(vm, p, "travel_jam", tr("Jamʿ · Regrouper (Dohr + Asr, Maghrib + Icha)","جمع الصلاة (الظهر والعصر، المغرب والعشاء)","Jam' · Combine (Dhuhr+Asr, Maghrib+Isha)"), default = false)
+            Text("أحكام السفر", style = fonts.titleMedium)
+            Toggle(vm, p, "travel_qasr", "قصر الصلاة (الظهر والعصر والعشاء ركعتان)", default = true)
+            Toggle(vm, p, "travel_jam", "جمع الصلاة (الظهر والعصر، المغرب والعشاء)", default = false)
         }
 
         Panel {
-            Text(tr("Ville de domicile","مدينة الإقامة","Home city"), style = fonts.titleMedium)
+            Text("مدينة الإقامة", style = fonts.titleMedium)
             cities.forEach { c ->
                 Item(
                     Icons.Outlined.Home,
-                    if (Language.current == "ar") c.arabic else c.name,
+                    c.arabic,
                     click = { vm.save("home_city", c.code) }
                 ) {
                     if (c.code == homePlace.code) Icon(Icons.Outlined.Check, null, tint = colors.primary)

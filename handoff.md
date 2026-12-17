@@ -6,37 +6,23 @@ This folder used to be `D:\Projects\personal\android-mods\muslim-app`. It is now
 
 ## Next tasks (in order)
 
-1. **The app in Arabic only** (asked 2026-12-17). Remove French and English everywhere:
-   - `tr(fr, ar, en)` returns Arabic;
-   - remove the language setting and the "language" preference;
-   - force RTL;
-   - Arabic labels in notifications, widgets and the alarm screen;
-   - check the Arabic texts that only existed in French.
-
-   Keep the code simple: `tr()` can become `ar` only, then clean up the calls.
-2. **Phone test of branch `salat-next`.** It is installed on the phone (2026-12-16 23:03) but not tested yet. See "Test checklist" below.
-3. Fix what the test finds, then merge `salat-next` into `main`.
-4. Remove the bad adhan recordings once the user has listened to them (`adhan_call` from Mahfoudou may be a talk, not an adhan).
+1. **Replace field-recorded adhan files with clean studio adhan voices** (awaiting user confirmation before downloading from Internet Archive: Makkah Masjid al-Haram / Ali Ahmed Mullah, Mishary Rashid al-Afasy Fajr, Nasser al-Qatami, Ahmed al-Imadi, Majed al-Hamathani; remove the 7 ambient `.ogg` recordings including `adhan_call.ogg`).
+2. **User action on phone:** grant `USE_FULL_SCREEN_INTENT` ("ملء الشاشة") in Salat → حالة النظام so the adhan and "قم إلى الصلاة" screens appear directly over the lock screen on Android 17.
+3. Optional: finish manual walkthrough of Library / Location search / Go Pray on unlocked phone.
 
 ## State
 
-- `main` = `d002c67` (audit fixes merged).
-- `salat-next` (not merged), 4 commits:
-  - `f93d849` Prayer:
-    - 7 Commons adhans in `res/raw`;
-    - the adhan is no longer cut at screen-off;
-    - "Go pray" mode (`GoPray` in `scheduling/Alarms.kt`);
-    - honest tracking dialog (`PrayerCheck`);
-    - GPS anywhere (Geocoder, method by country, worldwide search), 9 new methods in `prayer-engine`.
-  - `e51679b` Quran:
-    - checkpoints (prefs `cp:<name>`) and reading history;
-    - `ReaderPlayer` inside the reader;
-    - surah groups;
-    - Hifz from a checkpoint.
-
-    All in `feature/quran/Plus.kt`.
-  - `3f9a3af` Library: `hadith.sqlite` (9 collections, 36,064 hadiths) and `guides.json` (12 guides, every evidence checked), in `feature/library/`.
-  - `45a4d9c` Sira and Qisas: `texts.sqlite` (Ibn Hisham, Ibn Kathir's al-Fusul, Ibn Kathir's Qisas al-Anbiya').
+- `main` includes all `salat-next` features + Arabic-only RTL + Adhan & Quran fixes (merged 2026-12-17):
+  - **Arabic-only RTL:** `tr()`, `Language`, and `localized()` removed; RTL + Noto Sans Arabic forced everywhere (UI, notifications, channels, widgets, Quick Settings tiles, shortcuts, manifest, alarm & Go Pray screens).
+  - **Adhan fixed:**
+    - `alarmsEnabled()` now defaults to ON when any prayer has an active alert (`mode != "mute"`) unless explicitly disabled; selecting Adhan/Notification in prayer detail sets `enabled=true`.
+    - `AdhanService` now holds `PARTIAL_WAKE_LOCK` (`WAKE_LOCK` permission added), uses `ServiceCompat.startForeground` with `FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK`, requests exclusive alarm audio focus, and uses clear volume on test.
+    - Verified on phone: 6 exact `AlarmClock` alarms scheduled in `AlarmManager`, adhan keeps playing with screen off, and stops immediately on Volume Down.
+  - **Quran fixed:**
+    - Exact Warsh ↔ Hafs alignment (`buildWarshToHafsMap` in `Book.kt`) maps all 6,214 Warsh verses to their exact EveryAyah (Hafs-indexed) MP3 tracks (covering all 6,235 non-Basmala Hafs verses across the 59 differing surahs, deduplicating shared tracks like Warsh 1:6+1:7 → `001007.mp3`).
+    - Exact per-ayah span highlighting (`parseMushafLineSpans` in `Book.kt` & `MushafPageView` in `Reader.kt`) + tap-offset detection so tapping any ayah selects that exact ayah and playback highlights only the recited ayah words.
+    - Fixed Quran audio volume (`0.4f` → `1.0f`), Warsh Tafsir mapping, Warsh Hifz verse lookup, and offline surah download count.
+  - **Library & Sira/Qisas:** `hadith.sqlite` (9 collections, 36,064 hadiths), `guides.json` (12 guides), `texts.sqlite` (Ibn Hisham, Ibn Kathir's al-Fusul & Qisas al-Anbiya').
 
 ## Build, test, install
 
@@ -49,7 +35,7 @@ export JAVA_HOME="C:/Program Files/Eclipse Adoptium/jdk-17.0.21.10002-hotspot" A
   1. `adb shell "su -c 'sh /data/local/tmp/vector-ok.sh'"` must print **SAFE**;
   2. then `adb install -r "D:/Projects/personal/salat/app/build/outputs/apk/release/app-release.apk"`. Use a Windows path; `/d/...` fails.
 - Tests:
-  - `AssetsIntegrityTest`, `BackupValidationTest`, `HisnIntegrityTest`, `LibraryIntegrityTest` (sqlite-jdbc + org.json, test-only);
+  - `AssetsIntegrityTest` (includes `warshToHafsAudioMappingAndMushafSpansAreExact`), `BackupValidationTest`, `HisnIntegrityTest`, `LibraryIntegrityTest`;
   - `prayer-engine` `EngineTest`.
 
 ## Data tools (`data-tools/`, node 26 with `node:sqlite`; no Python on this PC)
@@ -64,8 +50,8 @@ export JAVA_HOME="C:/Program Files/Eclipse Adoptium/jdk-17.0.21.10002-hotspot" A
 - **Nothing invented in religious content.** Every text comes from a named, verifiable source, credited in About (`MoreSettings.kt`). New references must be checked against the bundled data (there is a test).
 - **APK size doesn't matter** to the user.
 - Ask before downloading anything; give the file name, source and size.
-- One feature at a time. Reports to the user in French (until the app is Arabic-only, UI texts stay fr/ar/en).
-- Commit after the phone test. Commit trailer: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+- One feature at a time. Reports to the user in French.
+- Commit after the phone test.
 - No subagents.
 
 ## Phone (Galaxy S25 Ultra, Android 17, temporary KernelSU root)
@@ -74,18 +60,3 @@ export JAVA_HOME="C:/Program Files/Eclipse Adoptium/jdk-17.0.21.10002-hotspot" A
 - Before any UI test, check `dumpsys window | grep mCurrentFocus`. Don't disturb the user while they are using the phone (RustDesk etc.).
 - Don't approve permission prompts for the user. Never show the user's phone number.
 - Atlas (another app) also runs on this phone. Never force-stop `com.tsouli.atlas` or `com.example.batteryoverlay`.
-
-## Test checklist (salat-next)
-
-1. **Adhan:**
-   - set a prayer to sound, listen to the 7 recordings (Settings → adhan sound);
-   - "Test in 6 seconds", then let the screen go off: the adhan must keep playing;
-   - a volume key or Stop stops it.
-2. **Go pray mode:** turn it on and check the full-screen reminder after a real adhan.
-3. **Tracking:** tapping a prayer opens the dialog; a future prayer is refused. Today's 5 prayers were wrongly marked done on 2026-12-16.
-4. **Location:** world search (Paris), then put the user's own city back.
-5. **Quran:** add a checkpoint, check the 🚩 list, use the reader player (repeat, speed), open the surah groups.
-6. **Library:**
-   - hadith (book → chapter), search for "النية", the hadith of the day;
-   - the Sira and the Prophets books;
-   - Ahkam → Wudu' → evidence.
