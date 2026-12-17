@@ -6,9 +6,12 @@ import com.tsouli.salat.core.designsystem.Night
 import com.tsouli.salat.core.designsystem.OledNight
 import com.tsouli.salat.feature.MushafLine
 import com.tsouli.salat.feature.Verse
+import com.tsouli.salat.feature.buildHafsToWarshMap
 import com.tsouli.salat.feature.buildWarshToHafsMap
 import com.tsouli.salat.feature.parseMushafLineSpans
+import com.tsouli.salat.feature.resolveActualPages
 import com.tsouli.salat.feature.surahAyahKey
+import com.tsouli.salat.feature.voices
 import androidx.compose.ui.graphics.Color
 import java.io.File
 import java.sql.DriverManager
@@ -103,17 +106,33 @@ class AssetsIntegrityTest {
         }
         assertEquals(6235, covered.size)
 
-        // Verify page_line span parsing on both Warsh & Hafs across all 604 pages
+        // Reverse Hafs -> Warsh map covers all 6236 Hafs verses
+        val reverse = buildHafsToWarshMap(warsh, hafs, map)
+        assertEquals(hafs.size, reverse.size)
+        // Hafs Al-Baqara 2:1 (id 8) and 2:2 (id 9) -> Warsh 2:1; Hafs 2:3 (id 10) -> Warsh 2:2
+        assertEquals(listOf(1), reverse[8])
+        assertEquals(listOf(1), reverse[9])
+        assertEquals(listOf(2), reverse[10])
+        // Hafs 1:7 (id 7) -> Warsh 1:6 & 1:7
+        assertEquals(listOf(6, 7), reverse[7])
+        // Verify EveryAyah reciter numbering config (Abdul Basit Warsh uses Warsh 6214; Yassin/Dosary/Hafs use Hafs 6236)
+        assertEquals("hafs", voices.first { it.folder.contains("yassin") }.numbering)
+        assertEquals("hafs", voices.first { it.folder.contains("dosary") }.numbering)
+        assertEquals("warsh", voices.first { it.folder.contains("warsh_Abdul_Basit") }.numbering)
+
+        // Verify page_line span parsing and exact Mushaf page resolution on both Warsh & Hafs across all 604 pages
         for ((riwaya, pPath, verses) in listOf(
             Triple("warsh", "src/main/assets/warsh.sqlite", warsh),
             Triple("hafs", "src/main/assets/hafs_pages.sqlite", hafs)
         )) {
             val bySN = verses.associate { surahAyahKey(it.s, it.n) to it.id }
             var spanCount = 0
+            val allLines = ArrayList<MushafLine>(9200)
             DriverManager.getConnection("jdbc:sqlite:$pPath").use { c ->
                 c.createStatement().executeQuery("SELECT page, lineNo, kind, surah, firstVerseId, text FROM page_line ORDER BY page, lineNo").use { r ->
                     while (r.next()) {
                         val line = MushafLine(r.getInt(1), r.getInt(2), r.getString(3), r.getInt(4), r.getInt(5), r.getString(6))
+                        allLines.add(line)
                         val spans = parseMushafLineSpans(line, riwaya, bySN, verses.size)
                         for (sp in spans) {
                             assertTrue(sp.start in 0 until sp.end && sp.end <= line.text.length, "$riwaya p=${line.page} l=${line.lineNo} $sp")
@@ -124,6 +143,13 @@ class AssetsIntegrityTest {
                 }
             }
             assertTrue(spanCount > 13000, "$riwaya spanCount=$spanCount")
+            val actualPages = resolveActualPages(verses, allLines, riwaya)
+            assertEquals(verses.size, actualPages.size, "$riwaya actualPages must cover every verse")
+            if (riwaya == "warsh") {
+                // Warsh 17:105 (id 2139) and 2:16 (id 23) render on pages 293 and 4 respectively
+                assertEquals(293, actualPages[bySN[surahAyahKey(17, 105)]])
+                assertEquals(4, actualPages[bySN[surahAyahKey(2, 16)]])
+            }
         }
     }
 }

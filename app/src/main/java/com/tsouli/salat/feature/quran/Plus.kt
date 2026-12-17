@@ -111,40 +111,48 @@ fun PreferencesModel.pushHistory(p: Preferences, verseId: Int) {
     val state by Audio.state.collectAsState()
     val riwaya = p.riwaya()
     val all = remember(riwaya) { vm.book.versesAll(riwaya) }
-    val active = state.id != 0 && state.riwaya == riwaya
-    val id = if (!active) visibleId else state.id
+    val surahs = remember(riwaya) { vm.book.surahs(riwaya) }
+    val visibleVerse = all[(visibleId - 1).coerceIn(0, all.lastIndex)]
+    val playingMatch = state.id != 0 && state.riwaya == riwaya
+    val pausedOnSamePage = playingMatch && !state.playing && all[(state.id - 1).coerceIn(0, all.lastIndex)].page == visibleVerse.page
+    val active = playingMatch && (state.playing || pausedOnSamePage)
+    val id = if (active) state.id else visibleId
     val v = all[(id - 1).coerceIn(0, all.lastIndex)]
+    val sName = surahs[(v.s - 1).coerceIn(0, surahs.lastIndex)].name
     var repeatOne by remember { mutableStateOf(false) }
     fun cmd(action: String) = Audio.command(ctx, action, riwaya = riwaya)
     Surface(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp), shape = MaterialTheme.shapes.large, color = colors.surfaceVariant) {
         Row(Modifier.padding(horizontal = 6.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).clickable { go("voices") }.padding(horizontal = 6.dp)) {
-                Text(v.ref, style = fonts.labelLarge, maxLines = 1)
+                Text("$sName · ${v.ref}", style = fonts.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    voices[if (state.id == 0) p.voice() else state.voice].ar,
+                    voices[if (active) state.voice else p.voice()].ar,
                     style = fonts.labelSmall,
                     color = colors.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            if (state.loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-            IconButton({ cmd("prev") }, Modifier.size(40.dp), enabled = active) { Icon(Icons.Outlined.SkipPrevious, "السابق") }
+            if (state.loading && active) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+            IconButton({ cmd("prev") }, Modifier.size(38.dp), enabled = active) { Icon(Icons.Outlined.SkipPrevious, "السابق") }
             IconButton({
-                if (!active || state.error) Audio.command(ctx, "play", visibleId, p.voice(), riwaya = riwaya) else cmd("toggle")
+                if (!active || state.error) {
+                    repeatOne = false
+                    Audio.command(ctx, "play", visibleId, p.voice(), riwaya = riwaya)
+                } else cmd("toggle")
             }, Modifier.size(40.dp)) {
                 Icon(if (active && state.playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow, if (active && state.playing) "إيقاف مؤقت" else "استمع من هنا")
             }
-            IconButton({ cmd("next") }, Modifier.size(40.dp), enabled = active) { Icon(Icons.Outlined.SkipNext, "التالي") }
+            IconButton({ cmd("next") }, Modifier.size(38.dp), enabled = active) { Icon(Icons.Outlined.SkipNext, "التالي") }
             IconButton({
                 repeatOne = !repeatOne
                 if (repeatOne) Audio.command(ctx, "play", id, p.voice(), id, 99, p.value("gap", "2").toIntOrNull() ?: 2, riwaya)
                 else Audio.command(ctx, "play", id, p.voice(), riwaya = riwaya)
-            }, Modifier.size(40.dp)) {
+            }, Modifier.size(38.dp)) {
                 Icon(if (repeatOne) Icons.Outlined.RepeatOne else Icons.Outlined.Repeat, "تكرار الآية", tint = if (repeatOne) colors.primary else LocalContentColor.current)
             }
             TextButton({ cmd("speed") }, contentPadding = PaddingValues(horizontal = 4.dp)) { Text(amount(state.speed, "×")) }
-            if (active) IconButton({ repeatOne = false; cmd("close") }, Modifier.size(36.dp)) { Icon(Icons.Outlined.Close, "إيقاف") }
+            if (playingMatch) IconButton({ repeatOne = false; cmd("close") }, Modifier.size(34.dp)) { Icon(Icons.Outlined.Close, "إيقاف") }
         }
     }
     if (state.error) Text("تعذر التشغيل. تحقق من الاتصال.", Modifier.padding(horizontal = 16.dp), color = colors.error, style = fonts.labelSmall)

@@ -107,6 +107,26 @@ internal fun buildWarshToHafsMap(warshAll: List<Verse>, hafsAll: List<Verse>): M
     return result
 }
 
+internal fun buildHafsToWarshMap(
+    warshAll: List<Verse>,
+    hafsAll: List<Verse>,
+    warshToHafs: Map<Int, List<Int>>
+): Map<Int, List<Int>> {
+    val hafsIdBySN = hafsAll.associate { surahAyahKey(it.s, it.n) to it.id }
+    val buckets = HashMap<Int, MutableList<Int>>(hafsAll.size)
+    for (wv in warshAll) {
+        val hNums = warshToHafs[wv.id] ?: continue
+        for (hn in hNums) {
+            val hid = hafsIdBySN[surahAyahKey(wv.s, hn)] ?: continue
+            val list = buckets.getOrPut(hid) { ArrayList(2) }
+            if (wv.n !in list) list.add(wv.n)
+        }
+    }
+    // Hafs 1:1 is Basmala (not a numbered ayah in Warsh); map to Warsh 1:1 as graceful fallback.
+    hafsIdBySN[surahAyahKey(1, 1)]?.let { buckets.putIfAbsent(it, mutableListOf(1)) }
+    return buckets
+}
+
 private val arabicDigits = mapOf('٠' to '0', '١' to '1', '٢' to '2', '٣' to '3', '٤' to '4', '٥' to '5', '٦' to '6', '٧' to '7', '٨' to '8', '٩' to '9')
 private val ayahMarkerRegex = Regex("\u06dd([٠-٩]+)")
 
@@ -147,6 +167,28 @@ internal fun parseMushafLineSpans(
     return spans
 }
 
+/**
+ * Resolves the exact Mushaf page (1..604) where each verse actually renders in `page_line`.
+ * SQLite `ayah.page` metadata can differ by ±1 page from the rendered Mushaf lines (e.g., 686
+ * Warsh verses and 56 Hafs verses). Using `page_line` as the source of truth keeps audio
+ * auto-page-turns, Surah headers, and `ReaderPlayer` 100% synced with the rendered Mushaf.
+ */
+internal fun resolveActualPages(
+    verses: List<Verse>,
+    lines: List<MushafLine>,
+    riwaya: String
+): Map<Int, Int> {
+    val bySN = verses.associate { surahAyahKey(it.s, it.n) to it.id }
+    val maxId = verses.size
+    val out = HashMap<Int, Int>(verses.size)
+    for (line in lines) {
+        for (sp in parseMushafLineSpans(line, riwaya, bySN, maxId)) {
+            out.putIfAbsent(sp.verseId, line.page)
+        }
+    }
+    return out
+}
+
 /** Quran database file names, shared by the reader and the verse widget. */
 const val HAFS_DB = "tanzil-1.sqlite"
 
@@ -177,14 +219,13 @@ fun Context.openAssetDb(assetName: String, fileName: String): SQLiteDatabase {
     private val tafsirDb by lazy { copyAndOpen("tafsir_muyassar.sqlite", "muyassar-1.sqlite") }
 
     private val hafsIndex: List<Surah> by lazy {
-        val firstPages = hafsDb.rawQuery("SELECT s, MIN(page) FROM ayah GROUP BY s", null).use { c ->
-            buildMap { while (c.moveToNext()) put(c.getInt(0), c.getInt(1)) }
-        }
         hafsDb.rawQuery("SELECT * FROM surah ORDER BY id", null).use { c ->
             buildList {
                 while (c.moveToNext()) {
                     val id = c.getInt(0)
-                    add(Surah(id, c.getString(1), c.getString(2), c.getInt(3), c.getInt(4) == 1, c.getInt(5), firstPages[id] ?: 1))
+                    val start = c.getInt(5)
+                    val firstPage = hafsAll.getOrNull(start - 1)?.page ?: 1
+                    add(Surah(id, c.getString(1), c.getString(2), c.getInt(3), c.getInt(4) == 1, start, firstPage))
                 }
             }
         }
@@ -192,7 +233,11 @@ fun Context.openAssetDb(assetName: String, fileName: String): SQLiteDatabase {
     private val warshIndex: List<Surah> by lazy {
         warshDb.rawQuery("SELECT * FROM surah ORDER BY id", null).use { c ->
             buildList {
-                while (c.moveToNext()) add(Surah(c.getInt(0), c.getString(1), c.getString(2), c.getInt(3), c.getInt(4) == 1, c.getInt(5), c.getInt(6)))
+                while (c.moveToNext()) {
+                    val start = c.getInt(5)
+                    val firstPage = warshAll.getOrNull(start - 1)?.page ?: c.getInt(6)
+                    add(Surah(c.getInt(0), c.getString(1), c.getString(2), c.getInt(3), c.getInt(4) == 1, start, firstPage))
+                }
             }
         }
     }
@@ -206,9 +251,27 @@ fun Context.openAssetDb(assetName: String, fileName: String): SQLiteDatabase {
             }
         }
 
-    private val hafsAll: List<Verse> by lazy { readVerses(hafsDb) }
-    private val warshAll: List<Verse> by lazy { readVerses(warshDb) }
+    private fun readAllPageLines(db: SQLiteDatabase): List<MushafLine> =
+        db.rawQuery("SELECT page, lineNo, kind, surah, firstVerseId, text FROM page_line ORDER BY page ASC, lineNo ASC", null).use { c ->
+            buildList(9200) {
+                while (c.moveToNext()) {
+                    add(MushafLine(c.getInt(0), c.getInt(1), c.getString(2), c.getInt(3), c.getInt(4), c.getString(5)))
+                }
+            }
+        }
+
+    private fun applyActualPages(verses: List<Verse>, pageDb: SQLiteDatabase, riwaya: String): List<Verse> {
+        val actual = resolveActualPages(verses, readAllPageLines(pageDb), riwaya)
+        return verses.map { v ->
+            val pg = actual[v.id]
+            if (pg != null && pg != v.page) v.copy(page = pg) else v
+        }
+    }
+
+    private val hafsAll: List<Verse> by lazy { applyActualPages(readVerses(hafsDb), hafsPagesDb, "hafs") }
+    private val warshAll: List<Verse> by lazy { applyActualPages(readVerses(warshDb), warshDb, "warsh") }
     private val warshToHafs: Map<Int, List<Int>> by lazy { buildWarshToHafsMap(warshAll, hafsAll) }
+    private val hafsToWarsh: Map<Int, List<Int>> by lazy { buildHafsToWarshMap(warshAll, hafsAll, warshToHafs) }
     private val hafsIdBySN: Map<Long, Int> by lazy { hafsAll.associate { surahAyahKey(it.s, it.n) to it.id } }
     private val warshIdBySN: Map<Long, Int> by lazy { warshAll.associate { surahAyahKey(it.s, it.n) to it.id } }
 
@@ -220,10 +283,15 @@ fun Context.openAssetDb(assetName: String, fileName: String): SQLiteDatabase {
     fun versesAll(riwaya: String): List<Verse> = if (riwaya == "warsh") warshAll else hafsAll
     fun verseIdMap(riwaya: String): Map<Long, Int> = if (riwaya == "warsh") warshIdBySN else hafsIdBySN
 
-    fun hafsSurahCount(surah: Int): Int = hafsIndex.getOrNull(surah - 1)?.count ?: 0
+    fun surahCountFor(surah: Int, numbering: String): Int =
+        (if (numbering == "warsh") warshIndex else hafsIndex).getOrNull(surah - 1)?.count ?: 0
 
-    fun hafsNumbersFor(riwaya: String, verse: Verse): List<Int> =
-        if (riwaya == "warsh") warshToHafs[verse.id] ?: listOf(verse.n) else listOf(verse.n)
+    fun audioNumbersFor(displayRiwaya: String, audioNumbering: String, verse: Verse): List<Int> = when {
+        displayRiwaya == audioNumbering -> listOf(verse.n)
+        displayRiwaya == "warsh" && audioNumbering == "hafs" -> warshToHafs[verse.id] ?: listOf(verse.n)
+        displayRiwaya == "hafs" && audioNumbering == "warsh" -> hafsToWarsh[verse.id] ?: listOf(verse.n)
+        else -> listOf(verse.n)
+    }
 
     fun pageLines(riwaya: String, page: Int): List<MushafLine> {
         val db = if (riwaya == "warsh") warshDb else hafsPagesDb

@@ -58,7 +58,10 @@ import kotlinx.coroutines.*
 
 @Composable fun Jump(vm: PreferencesModel, p: Preferences, go: (String) -> Unit) {
     val riwaya = p.riwaya()
-    val all = remember(riwaya) { vm.book.versesAll(riwaya) }
+    val all by produceState<List<Verse>>(emptyList(), riwaya) {
+        value = withContext(Dispatchers.IO) { vm.book.versesAll(riwaya) }
+    }
+    if (all.isEmpty()) { Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }; return }
     var kind by remember { mutableIntStateOf(1) }
     var a by remember { mutableStateOf("1") }
     var b by remember { mutableStateOf("1") }

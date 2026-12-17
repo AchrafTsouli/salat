@@ -25,7 +25,11 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.*
 
 @Composable fun PrayerTrackingScreen(vm: PreferencesModel, p: Preferences, go: (String) -> Unit) {
-    val today = LocalDate.now()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val schedule = remember(p) { p.schedule() }
+    val now = Instant.now()
+    val today = now.atZone(schedule.place.zoneAt(LocalDate.now())).toLocalDate()
+    val todayTimes = remember(schedule, today) { schedule.times(today) }
     var weekStart by remember { mutableStateOf(today.with(DayOfWeek.MONDAY)) }
     val weekEnd = weekStart.plusDays(6)
     val days = remember(weekStart) { (0L..6L).map { weekStart.plusDays(it) } }
@@ -143,6 +147,11 @@ import kotlinx.coroutines.*
                                 .height(40.dp)
                                 .clip(RoundedCornerShape(8.dp))
                                 .clickable {
+                                    val isFuture = d.isAfter(today) || (d == today && todayTimes[pr].toInstant() > now)
+                                    if (isFuture && entry == null) {
+                                        android.widget.Toast.makeText(ctx, "لم يحن وقت هذه الصلاة بعد", android.widget.Toast.LENGTH_SHORT).show()
+                                        return@clickable
+                                    }
                                     val next = nextStatus(entry?.status)
                                     scope.launch {
                                         if (next == null && entry != null) vm.db.logs().remove(entry)

@@ -145,7 +145,9 @@ import kotlinx.coroutines.*
             }
         }
     }
-    val verse = remember { vm.book.versesAll("hafs").find { it.s == 4 && it.n == 103 } }
+    val verse by produceState<Verse?>(null) {
+        value = withContext(Dispatchers.IO) { vm.book.versesAll("hafs").find { it.s == 4 && it.n == 103 } }
+    }
     val sky = Sky.entries[prayers.indexOf(i).coerceIn(0, 4)]
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(sky.start), Color(sky.end))))) {
         Column(Modifier.fillMaxWidth().statusBarsPadding().padding(26.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {

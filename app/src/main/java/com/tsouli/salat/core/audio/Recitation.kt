@@ -15,17 +15,17 @@ import javax.inject.Inject
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 
-data class Voice(val ar: String, val folder: String, val riwaya: String = "hafs")
+data class Voice(val ar: String, val folder: String, val riwaya: String = "hafs", val numbering: String = "hafs")
 
 val voices = listOf(
-    Voice("ياسين الجزائري", "warsh/warsh_yassin_al_jazaery_64kbps", "warsh"),
-    Voice("إبراهيم الدوسري", "warsh/warsh_ibrahim_aldosary_128kbps", "warsh"),
-    Voice("عبد الباسط عبد الصمد (ورش)", "warsh/warsh_Abdul_Basit_128kbps", "warsh"),
-    Voice("محمود الحصري", "Husary_128kbps", "hafs"),
-    Voice("محمد صديق المنشاوي", "Minshawy_Murattal_128kbps", "hafs"),
-    Voice("عبد الباسط عبد الصمد (حفص)", "Abdul_Basit_Murattal_64kbps", "hafs"),
-    Voice("مشاري العفاسي", "Alafasy_128kbps", "hafs"),
-    Voice("سعد الغامدي", "Ghamadi_40kbps", "hafs")
+    Voice("ياسين الجزائري", "warsh/warsh_yassin_al_jazaery_64kbps", "warsh", "hafs"),
+    Voice("إبراهيم الدوسري", "warsh/warsh_ibrahim_aldosary_128kbps", "warsh", "hafs"),
+    Voice("عبد الباسط عبد الصمد (ورش)", "warsh/warsh_Abdul_Basit_128kbps", "warsh", "warsh"),
+    Voice("محمود الحصري", "Husary_128kbps", "hafs", "hafs"),
+    Voice("محمد صديق المنشاوي", "Minshawy_Murattal_128kbps", "hafs", "hafs"),
+    Voice("عبد الباسط عبد الصمد (حفص)", "Abdul_Basit_Murattal_64kbps", "hafs", "hafs"),
+    Voice("مشاري العفاسي", "Alafasy_128kbps", "hafs", "hafs"),
+    Voice("سعد الغامدي", "Ghamadi_40kbps", "hafs", "hafs")
 )
 
 private fun ayahFileName(s: Int, n: Int) = String.format(Locale.ROOT, "%03d%03d.mp3", s, n)
@@ -182,26 +182,27 @@ object Audio {
                         val group = surahList[allList[id - 1].s - 1]
                         val upto = if (last < id) group.start + group.count - 1 else last.coerceAtMost(allList.size)
                         val verses = allList.subList(id - 1, upto)
-                        // Map each displayed verse to its exact EveryAyah (Hafs-indexed) audio file(s),
-                        // merging consecutive verses that share a single Hafs audio track (e.g. Warsh 1:6+1:7 -> 001007.mp3).
-                        data class Track(val s: Int, val hafsN: Int, val verseIds: MutableList<Int>, val firstVerse: Verse)
+                        // Map each displayed verse to its exact EveryAyah audio file(s) according to this reciter's
+                        // actual numbering (e.g. warsh_Abdul_Basit uses Warsh 6214, while Yassin/Dosary/Hafs use Hafs 6236).
+                        val audioNumbering = voices[voice].numbering
+                        data class Track(val s: Int, val audioN: Int, val verseIds: MutableList<Int>, val firstVerse: Verse)
                         val tracks = ArrayList<Track>(verses.size)
                         for (v in verses) {
-                            val hafsNums = book.hafsNumbersFor(activeRiwaya, v)
-                            for (hn in hafsNums) {
+                            val audioNums = book.audioNumbersFor(activeRiwaya, audioNumbering, v)
+                            for (an in audioNums) {
                                 val prev = tracks.lastOrNull()
-                                if (prev != null && prev.s == v.s && prev.hafsN == hn) {
+                                if (prev != null && prev.s == v.s && prev.audioN == an) {
                                     if (v.id !in prev.verseIds) prev.verseIds.add(v.id)
                                 } else {
-                                    tracks.add(Track(v.s, hn, mutableListOf(v.id), v))
+                                    tracks.add(Track(v.s, an, mutableListOf(v.id), v))
                                 }
                             }
                         }
                         val section = tracks.map { t ->
-                            val file = ayahAudioLocal(this@Recitation, voice, t.s, t.hafsN)
+                            val file = ayahAudioLocal(this@Recitation, voice, t.s, t.audioN)
                             MediaItem.Builder()
                                 .setMediaId(t.verseIds.joinToString(","))
-                                .setUri(if (file.exists()) android.net.Uri.fromFile(file).toString() else ayahAudioUrl(voice, t.s, t.hafsN))
+                                .setUri(if (file.exists()) android.net.Uri.fromFile(file).toString() else ayahAudioUrl(voice, t.s, t.audioN))
                                 .setMediaMetadata(
                                     MediaMetadata.Builder()
                                         .setArtist(voices[voice].ar)

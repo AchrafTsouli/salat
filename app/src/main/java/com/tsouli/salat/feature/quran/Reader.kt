@@ -158,7 +158,7 @@ private fun toArabicDigits(n: Int): String = n.toString().map { ch ->
         }
         itemsIndexed(heads) { i, v ->
             val surah = surahList[v.s - 1]
-            val targetRoute = if (tab == 4) "page${v.page}" else if (tab == 0) "page${surah.firstPage}" else "read${v.id}"
+            val targetRoute = if (tab == 4) "page${v.page}" else if (tab == 0) "read${surah.start}" else "read${v.id}"
             Surface(
                 onClick = { go(targetRoute) },
                 shape = MaterialTheme.shapes.large,
@@ -220,10 +220,15 @@ private fun toArabicDigits(n: Int): String = n.toString().map { ch ->
     var selectedMenuVerse by remember { mutableStateOf<Verse?>(null) }
     var tafsirVerse by remember { mutableStateOf<Verse?>(null) }
     var checkpointVerse by remember { mutableStateOf<Verse?>(null) }
+    var showSurahPicker by remember { mutableStateOf(false) }
     var autoScroll by remember { mutableStateOf(false) }
     var lastSeen by remember { mutableIntStateOf(safeFirst) }
     DisposableEffect(Unit) { onDispose { vm.pushHistory(p, lastSeen) } }
     var chromeVisible by remember { mutableStateOf(true) }
+    // Track which playback verse we last auto-followed so paused audio NEVER hijacks Surah/Page navigation!
+    var lastFollowedId by remember { mutableIntStateOf(if (playback.playing) 0 else playback.id) }
+    // When opening a specific Surah/verse mid-page (e.g. Al-Kahf on p.293 or An-Nas on p.604), keep focus on it until the user turns the page.
+    var focusedVerseId by remember(safeFirst, initialPageOverride) { mutableIntStateOf(if (initialPageOverride == 0) safeFirst else 0) }
 
     val theme = p.value("paper", "sepia")
     val size = p.value("size", "28").toInt()
@@ -249,13 +254,26 @@ private fun toArabicDigits(n: Int): String = n.toString().map { ch ->
                 val pageVerse = remember(curPageNum, all) {
                     all.firstOrNull { it.page == curPageNum } ?: all.lastOrNull { it.page <= curPageNum } ?: all.first()
                 }
-                val visible = if (mushafPages) pageVerse else current
+                val focusedVerse = if (focusedVerseId in 1..all.size) all[focusedVerseId - 1].takeIf { it.page == curPageNum } else null
+                val visible = if (mushafPages) (focusedVerse ?: pageVerse) else current
+                LaunchedEffect(curPageNum) {
+                    if (focusedVerseId in 1..all.size && all[focusedVerseId - 1].page != curPageNum) {
+                        focusedVerseId = 0
+                    }
+                }
 
-                LaunchedEffect(playback.id, playback.riwaya, riwaya) {
-                    if (playback.id in 1..all.size && playback.riwaya == riwaya) {
+                LaunchedEffect(playback.id, playback.playing, playback.riwaya, riwaya) {
+                    if (playback.playing && playback.id in 1..all.size && playback.riwaya == riwaya && playback.id != lastFollowedId) {
+                        lastFollowedId = playback.id
                         val target = all[playback.id - 1]
-                        if (mushafPages) pager.scrollToPage((target.page - 1).coerceIn(0, 603))
-                        else state.scrollToItem((playback.id - 1).coerceIn(0, all.lastIndex))
+                        if (mushafPages) {
+                            val targetPageIdx = (target.page - 1).coerceIn(0, 603)
+                            if (pager.currentPage != targetPageIdx) pager.animateScrollToPage(targetPageIdx)
+                        } else {
+                            state.animateScrollToItem((playback.id - 1).coerceIn(0, all.lastIndex))
+                        }
+                    } else if (!playback.playing) {
+                        lastFollowedId = playback.id
                     }
                 }
                 LaunchedEffect(autoScroll) {
@@ -280,12 +298,18 @@ private fun toArabicDigits(n: Int): String = n.toString().map { ch ->
                         }
                         Column(Modifier.weight(1f).padding(start = 4.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(
-                                    surahList[(visible.s - 1).coerceIn(0, surahList.lastIndex)].name,
-                                    style = fonts.titleMedium,
-                                    color = colors.onBackground,
-                                    maxLines = 1
-                                )
+                                Row(
+                                    Modifier.clip(RoundedCornerShape(8.dp)).clickable { showSurahPicker = true }.padding(horizontal = 4.dp, vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        surahList[(visible.s - 1).coerceIn(0, surahList.lastIndex)].name,
+                                        style = fonts.titleMedium,
+                                        color = colors.onBackground,
+                                        maxLines = 1
+                                    )
+                                    Icon(Icons.Outlined.KeyboardArrowDown, "اختيار السورة", Modifier.size(18.dp), tint = colors.onSurfaceVariant)
+                                }
                                 Surface(
                                     onClick = {
                                         val nextR = if (riwaya == "warsh") "hafs" else "warsh"
@@ -430,6 +454,50 @@ private fun toArabicDigits(n: Int): String = n.toString().map { ch ->
                     }
                 }
                 ReaderPlayer(vm, p, go, visible.id)
+                if (showSurahPicker) {
+                    var sQuery by remember { mutableStateOf("") }
+                    val filteredSurahs = remember(sQuery, surahList) {
+                        if (sQuery.isBlank()) surahList
+                        else surahList.filter { plain(it.name).contains(plain(sQuery)) || it.id.toString() == sQuery.trim() }
+                    }
+                    Dialog(onDismissRequest = { showSurahPicker = false }) {
+                        Panel(Modifier.heightIn(max = 560.dp)) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text("الانتقال إلى سورة", Modifier.weight(1f), style = fonts.titleMedium)
+                                TextButton({ showSurahPicker = false }) { Text("إغلاق") }
+                            }
+                            OutlinedTextField(sQuery, { sQuery = it }, Modifier.fillMaxWidth(), label = { Text("اسم السورة أو رقمها") }, singleLine = true)
+                            LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                items(filteredSurahs, key = { it.id }) { s ->
+                                    Row(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .clip(MaterialTheme.shapes.medium)
+                                            .background(if (s.id == visible.s) colors.primaryContainer else Color.Transparent)
+                                            .clickable {
+                                                showSurahPicker = false
+                                                focusedVerseId = s.start
+                                                scope.launch {
+                                                    if (mushafPages) pager.scrollToPage((s.firstPage - 1).coerceIn(0, 603))
+                                                    else state.scrollToItem((s.start - 1).coerceIn(0, all.lastIndex))
+                                                }
+                                            }
+                                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Pill(s.id.toString())
+                                        Column(Modifier.weight(1f)) {
+                                            Text(s.name, style = fonts.titleSmall)
+                                            Text("${if (s.meccan) "مكية" else "مدنية"} · ${amount(s.count, "آية")}", style = fonts.labelSmall, color = colors.onSurfaceVariant)
+                                        }
+                                        Text("ص ${s.firstPage}", style = fonts.labelSmall.tnum(), color = colors.primary)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -612,7 +680,7 @@ private fun MushafPageView(
                         when (line.kind) {
                             "header" -> {
                                 Surface(
-                                    Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                                    Modifier.fillMaxWidth().padding(vertical = 2.dp).clickable(onClick = onToggleChrome),
                                     shape = RoundedCornerShape(24.dp),
                                     border = BorderStroke(1.2.dp, frameGold),
                                     color = extras.warmBg.copy(alpha = 0.78f)
@@ -634,7 +702,7 @@ private fun MushafPageView(
                             "basmala" -> {
                                 Text(
                                     line.text,
-                                    Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                                    Modifier.fillMaxWidth().clickable(onClick = onToggleChrome).padding(vertical = 2.dp),
                                     style = TextStyle(
                                         fontFamily = quranFont,
                                         fontSize = (idealBaseSp * 0.96f).sp,

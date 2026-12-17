@@ -76,7 +76,6 @@ fun Preferences.voice(): Int {
     val pos by remember { vm.db.quranUser().position() }.collectAsState(null)
     val id = (pos?.verseId ?: 1).coerceIn(1, allVerses.size)
     val group = surahList[allVerses[id - 1].s - 1]
-    val hafsCount = remember(group.id) { vm.book.hafsSurahCount(group.id).coerceAtLeast(group.count) }
     val state by Audio.state.collectAsState()
     var filter by remember { mutableIntStateOf(0) }
     Page {
@@ -89,9 +88,15 @@ fun Preferences.voice(): Int {
         voices.forEachIndexed { i, voice ->
             if (filter == 1 && voice.riwaya != "warsh") return@forEachIndexed
             if (filter == 2 && voice.riwaya != "hafs") return@forEachIndexed
+            val trackCount = remember(group.id, voice.numbering) { vm.book.surahCountFor(group.id, voice.numbering).coerceAtLeast(1) }
             Panel {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(p.voice() == i, { vm.save("voice", i) })
+                    RadioButton(p.voice() == i, {
+                        vm.save("voice", i)
+                        if (state.id != 0 && state.voice != i) {
+                            Audio.command(ctx, "play", state.id, i, riwaya = riwaya)
+                        }
+                    })
                     Text(voice.ar, Modifier.weight(1f))
                     Pill(if (voice.riwaya == "warsh") "ورش" else "حفص", voice.riwaya == "warsh")
                     val active = state.voice == i && state.playing
@@ -99,7 +104,7 @@ fun Preferences.voice(): Int {
                         Icon(if (active) Icons.Outlined.Pause else Icons.Outlined.PlayArrow, "مقطع")
                     }
                 }
-                GetSurah(group, i, hafsCount)
+                GetSurah(group, i, trackCount)
             }
         }
     }
@@ -146,9 +151,9 @@ fun Preferences.voice(): Int {
     var remove by remember { mutableStateOf<Pair<Int, Surah>?>(null) }
     val pos by remember { vm.db.quranUser().position() }.collectAsState(null)
     val group = surahList[allVerses[(pos?.verseId ?: 1).coerceIn(1, allVerses.size) - 1].s - 1]
-    val hafsCount = remember(group.id) { vm.book.hafsSurahCount(group.id).coerceAtLeast(group.count) }
+    val trackCount = remember(group.id, p.voice()) { vm.book.surahCountFor(group.id, voices[p.voice()].numbering).coerceAtLeast(1) }
     LazyColumn(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { key(tick) { Panel { Text(voices[p.voice()].ar); GetSurah(group, p.voice(), hafsCount) } } }
+        item { key(tick) { Panel { Text(voices[p.voice()].ar); GetSurah(group, p.voice(), trackCount) } } }
         if (files.isEmpty() && jobs.none { !it.state.isFinished }) item { Notice("لا توجد ملفات") }
         items(files) { (i, s) ->
             val bytes = ctx.dir(i, s.id).listFiles()?.sumOf { it.length() } ?: 0

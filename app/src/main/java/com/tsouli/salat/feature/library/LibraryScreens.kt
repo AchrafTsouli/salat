@@ -56,8 +56,10 @@ private val listPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, 
 
 @Composable fun LibraryHome(vm: PreferencesModel, p: Preferences, go: (String) -> Unit) {
     val lib = vm.library
+    val books by produceState<List<HBook>?>(null) { value = withContext(Dispatchers.IO) { lib.books } }
     val today by produceState<Hadith?>(null) { value = withContext(Dispatchers.IO) { lib.ofTheDay(LocalDate.now().toEpochDay()) } }
     val textBooks by produceState(emptyList<Library.TextBook>()) { value = withContext(Dispatchers.IO) { lib.textBooks } }
+    if (books == null) { Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }; return }
     Page {
         today?.let {
             Text("حديث اليوم", style = fonts.titleMedium)
@@ -70,7 +72,7 @@ private val listPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, 
         }
         Text("كتب الحديث", style = fonts.titleMedium)
         Panel {
-            lib.books.forEach { b ->
+            books.orEmpty().forEach { b ->
                 Item(Icons.AutoMirrored.Outlined.MenuBook, b.ar, amount(b.count, "حديثاً"), click = { go("hbook${b.id}") })
             }
         }
@@ -156,7 +158,7 @@ private val listPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, 
 
 @Composable fun GuideScreen(vm: PreferencesModel, p: Preferences, id: String) {
     val g = vm.library.guides.find { it.id == id } ?: return Notice("الدليل غير موجود")
-    val hafs = remember { vm.book.versesAll("hafs") }
+    val hafs by produceState<List<Verse>>(emptyList()) { value = withContext(Dispatchers.IO) { vm.book.versesAll("hafs") } }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = listPadding, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { Text(g.ar, style = fonts.headlineMedium) }
         itemsIndexed(g.steps) { i, step ->
@@ -192,11 +194,12 @@ private val listPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, 
 }
 
 @Composable fun TextBookScreen(vm: PreferencesModel, bookId: Int, go: (String) -> Unit) {
-    val chapters by produceState(emptyList<Library.Chapter>(), bookId) { value = withContext(Dispatchers.IO) { vm.library.chapters(bookId) } }
-    val book = vm.library.textBooks.find { it.id == bookId }
+    val chapters by produceState<List<Library.Chapter>?>(null, bookId) { value = withContext(Dispatchers.IO) { vm.library.chapters(bookId) } }
+    val book by produceState<Library.TextBook?>(null, bookId) { value = withContext(Dispatchers.IO) { vm.library.textBooks.find { it.id == bookId } } }
+    val chList = chapters ?: run { Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }; return }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = listPadding, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         book?.let { b -> item { Text("${b.ar} · ${b.author}", style = fonts.titleMedium); Text(b.source, style = fonts.labelSmall, color = colors.onSurfaceVariant) } }
-        items(chapters, key = { it.id }) { c ->
+        items(chList, key = { it.id }) { c ->
             Surface(onClick = { go("tchap${bookId}_${c.id}") }, shape = MaterialTheme.shapes.medium, color = colors.surface) {
                 Text(
                     c.title,
@@ -211,7 +214,7 @@ private val listPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, 
 
 @Composable fun TextChapterScreen(vm: PreferencesModel, p: Preferences, bookId: Int, chapter: Int, go: (String) -> Unit) {
     val text by produceState<String?>(null, bookId, chapter) { value = withContext(Dispatchers.IO) { vm.library.chapterText(bookId, chapter) } }
-    val chapters = remember(bookId) { vm.library.chapters(bookId) }
+    val chapters by produceState<List<Library.Chapter>>(emptyList(), bookId) { value = withContext(Dispatchers.IO) { vm.library.chapters(bookId) } }
     val idx = chapters.indexOfFirst { it.id == chapter }
     val size = p.value("bookSize", "19").toIntOrNull() ?: 19
     Page {
