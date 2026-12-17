@@ -34,7 +34,13 @@ This folder used to be `D:\Projects\personal\android-mods\muslim-app`. It is now
   - **App-wide smoothness & correctness (`LibraryScreens.kt`, `Alerts.kt`, `Tracking.kt`, `Find.kt`):**
     - Moved `hadith.sqlite` (56 MB), `guides`, `texts.sqlite`, `GoPrayScreen` verse lookup, and `Jump` loading off the Main thread into `produceState(Dispatchers.IO)` to eliminate UI freezes.
     - Blocked marking future dates or future prayers of today in `PrayerTrackingScreen` (consistent with Home/Days).
-  - **Library & Sira/Qisas:** `hadith.sqlite` (9 collections, 36,064 hadiths), `guides.json` (12 guides), `texts.sqlite` (Ibn Hisham, Ibn Kathir's al-Fusul & Qisas al-Anbiya').
+  - **In-App GitHub Releases Auto-Updater (`core/update/Updater.kt`, `MoreSettings.kt`, `Prayers.kt`, `MainActivity.kt`):**
+    - Checks `https://api.github.com/repos/AchrafTsouli/salat/releases/latest` automatically every 6h on startup (and on-demand in `حول التطبيق`), compares SemVer tag vs installed `versionName`, downloads the `.apk` asset with live progress bar, and launches Android's Package Installer via `FileProvider` (`REQUEST_INSTALL_PACKAGES`).
+    - Current release: `v1.1.0` (`versionCode = 2`). Note: `AchrafTsouli/salat` must be Public on GitHub for unauthenticated user devices to fetch latest releases automatically.
+  - **Indoor GPS & Foreground Adhan Popup (`Setup.kt`, `Alarms.kt`, `AndroidManifest.xml`):**
+    - `Gps` queries `FUSED_PROVIDER`, `NETWORK_PROVIDER`, and `GPS_PROVIDER` in parallel with instant `<30 min` last-known fallback (verified live on phone: `تم حفظ الموقع → سلا · MA · Africa/Casablanca`).
+    - `AdhanService` launches `MainActivity("ring")` directly on top of active apps (`SYSTEM_ALERT_WINDOW` check added to `حالة النظام`).
+  - **Library & Sira/Qisas:** `hadith.sqlite` (9 collections, 36,064 hadiths), `guides.json` (23 guides), `texts.sqlite` (Ibn Hisham, Ibn Kathir's al-Fusul & Qisas al-Anbiya').
 
 ## Build, test, install
 

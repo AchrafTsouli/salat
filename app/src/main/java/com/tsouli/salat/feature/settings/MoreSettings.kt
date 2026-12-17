@@ -24,6 +24,7 @@ import com.tsouli.salat.*
 import com.tsouli.salat.core.database.*
 import com.tsouli.salat.core.datastore.*
 import com.tsouli.salat.core.designsystem.*
+import com.tsouli.salat.core.update.*
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.*
@@ -291,6 +292,12 @@ private suspend fun restoreBackupJson(raw: String, store: androidx.datastore.cor
 
 @Composable fun AboutScreen() {
     val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val currentVer = remember { AppUpdater.currentVersionName(ctx) }
+    val cachedUpdate by AppUpdater.available.collectAsState()
+    var checkState by remember { mutableStateOf<UpdateCheckResult>(cachedUpdate?.let { UpdateCheckResult.Available(it) } ?: UpdateCheckResult.Idle) }
+    var downloadProgress by remember { mutableStateOf<Float?>(null) }
+    var installHint by remember { mutableStateOf("") }
     var expandedLicense by remember { mutableStateOf<String?>(null) }
 
     fun openUrl(u: String) { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u))) } }
@@ -298,7 +305,60 @@ private suspend fun restoreBackupJson(raw: String, store: androidx.datastore.cor
     Page {
         Hero(Sky.FAJR) {
             Text("صلاة", style = fonts.headlineLarge)
-            Text("الإصدار 1.0 · للاستخدام الشخصي", style = fonts.bodyMedium)
+            Text("الإصدار $currentVer", style = fonts.bodyMedium)
+        }
+
+        Panel {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("تحديثات التطبيق", Modifier.weight(1f), style = fonts.titleMedium)
+                Pill("v$currentVer")
+            }
+            when (val st = checkState) {
+                UpdateCheckResult.Idle -> Text("يتحقق التطبيق تلقائياً من إصدارات GitHub الجديدة.", style = fonts.bodySmall, color = colors.onSurfaceVariant)
+                UpdateCheckResult.Checking -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                is UpdateCheckResult.UpToDate -> Text("لديك أحدث إصدار (v${st.currentVersion}).", style = fonts.bodySmall, color = colors.primary)
+                is UpdateCheckResult.Error -> Text(st.message, style = fonts.bodySmall, color = colors.onSurfaceVariant)
+                is UpdateCheckResult.Available -> {
+                    val rel = st.release
+                    Text("إصدار جديد متاح: ${rel.tag}", style = fonts.titleSmall, color = colors.primary)
+                    if (rel.notes.isNotEmpty()) {
+                        Text(rel.notes.take(400), style = fonts.bodySmall, color = colors.onSurfaceVariant)
+                    }
+                    downloadProgress?.let { prog ->
+                        LinearProgressIndicator({ prog }, Modifier.fillMaxWidth())
+                        Text("جارٍ التحميل… ${(prog * 100).toInt()}%", style = fonts.labelSmall.tnum(), color = colors.primary)
+                    }
+                    if (downloadProgress == null) {
+                        Action("تحميل وتثبيت ${rel.tag}") {
+                            installHint = ""
+                            downloadProgress = 0f
+                            scope.launch {
+                                val res = AppUpdater.downloadApk(ctx, rel) { downloadProgress = it }
+                                downloadProgress = null
+                                res.onSuccess { file ->
+                                    val launched = AppUpdater.installApk(ctx, file)
+                                    if (!launched) installHint = "اسمح بتثبيت التطبيقات من هذا المصدر ثم اضغط مرة أخرى."
+                                }.onFailure {
+                                    installHint = "تعذر تحميل التحديث. يمكنك فتح صفحة الإصدارات مباشرة."
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (installHint.isNotEmpty()) Text(installHint, style = fonts.bodySmall, color = colors.error)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.weight(1f)) {
+                    Action("التحقق من التحديثات", soft = true) {
+                        installHint = ""
+                        checkState = UpdateCheckResult.Checking
+                        scope.launch { checkState = AppUpdater.check(ctx, force = true) }
+                    }
+                }
+                IconButton({ openUrl(AppUpdater.RELEASES_PAGE) }) {
+                    Icon(Icons.Outlined.OpenInBrowser, "صفحة الإصدارات")
+                }
+            }
         }
 
         Text("المصادر الشرعية والتراخيص", style = fonts.titleMedium)

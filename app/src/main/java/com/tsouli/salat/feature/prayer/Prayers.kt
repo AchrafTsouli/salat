@@ -171,6 +171,7 @@ fun AlertName(mode: String) = when (mode) {
     val nm = ctx.getSystemService(NotificationManager::class.java)
     val hasActivePrayerAlert = prayers.any { p.value("mode$it", "mute") != "mute" }
     val missingPerms = !ctx.canRing() || !nm.areNotificationsEnabled()
+    val availableUpdate by com.tsouli.salat.core.update.AppUpdater.available.collectAsState()
 
     Page {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -199,6 +200,25 @@ fun AlertName(mode: String) = when (mode) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(day.pretty(), style = fonts.bodySmall, color = colors.onSurfaceVariant)
             Text(day.hijri(shift), style = fonts.bodySmall, color = colors.onSurfaceVariant)
+        }
+
+        availableUpdate?.let { rel ->
+            Surface(
+                onClick = { go("about") },
+                shape = RoundedCornerShape(14.dp),
+                color = colors.primaryContainer,
+                border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.45f))
+            ) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Icon(Icons.Outlined.SystemUpdate, null, tint = colors.onPrimaryContainer)
+                    Text(
+                        "تحديث جديد متاح (${rel.tag}) — اضغط للتحديث",
+                        Modifier.weight(1f),
+                        style = fonts.bodySmall,
+                        color = colors.onPrimaryContainer
+                    )
+                }
+            }
         }
 
         if (hasActivePrayerAlert && (!p.alarmsEnabled() || missingPerms)) {

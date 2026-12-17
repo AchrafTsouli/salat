@@ -124,6 +124,10 @@ private data class DrawerEntry(val route: String, val icon: ImageVector, val lab
             nav.navigate("screen/$route") { launchSingleTop = true }
         }
     }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) {
+        com.tsouli.salat.core.update.AppUpdater.check(ctx, force = false)
+    }
     LaunchedEffect(pendingRoute.value) {
         val r = pendingRoute.value ?: return@LaunchedEffect
         pendingRoute.value = null
@@ -135,7 +139,6 @@ private data class DrawerEntry(val route: String, val icon: ImageVector, val lab
     val isFullReader = currentRoute == "screen/{page}" && (currentScreenArg.startsWith("read") || currentScreenArg.startsWith("page"))
     val activeKey = if (currentRoute == "screen/{page}") currentScreenArg else currentRoute.orEmpty()
     val audioState by Audio.state.collectAsState()
-    val ctx = androidx.compose.ui.platform.LocalContext.current
 
     val drawerSections = listOf(
         "الأساسية" to listOf(
