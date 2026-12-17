@@ -32,7 +32,7 @@ fun Context.open(id: Int, action: String = "open", route: String = "") = Pending
     Intent(this, MainActivity::class.java)
         .setAction(action)
         .apply { if (route.isNotEmpty()) putExtra("route", route) }
-        .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
     FLAGS
 )
 
@@ -383,6 +383,19 @@ class AdhanService : Service() {
             .addAction(0, "إيقاف", stop)
         startFg(builder.build())
         playing.value = Playing(i, test)
+
+        // Bring the full-screen Adhan page to the front even when the user is inside another app.
+        runCatching {
+            val launch = Intent(this, MainActivity::class.java)
+                .setAction("ring")
+                .addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+                )
+            startActivity(launch)
+        }
 
         // Keep CPU awake while the adhan plays so screen-off never cuts playback.
         if (wakeLock == null) {

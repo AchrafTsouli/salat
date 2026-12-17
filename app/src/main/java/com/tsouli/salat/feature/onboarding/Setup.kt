@@ -91,6 +91,14 @@ private fun Context.settings(action: String, pkg: Boolean = true) {
                 ) {
                     ctx.settings(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT)
                 }
+                Permission(
+                    Icons.Outlined.Layers,
+                    "الظهور فوق التطبيقات",
+                    "لفتح شاشة الأذان مباشرة حتى أثناء استخدام تطبيق آخر",
+                    Settings.canDrawOverlays(ctx)
+                ) {
+                    ctx.settings(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
+                }
                 if (!setup) Permission(
                     Icons.Outlined.LocationOn,
                     "الموقع",
