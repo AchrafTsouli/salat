@@ -60,33 +60,190 @@ import org.json.JSONObject
 }
 
 @Composable fun AppearanceScreen(vm: PreferencesModel, p: Preferences) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val curTheme = p.value("theme", "auto")
     val accent = p.value("accent", "emerald")
     val scale = p.value("fontScale", "1.0").toFloatOrNull() ?: 1f
+    val widgetStyle = p.value("widgetStyle", "follow")
+    var widgetOpacity by remember(p.value("widgetOpacity")) {
+        mutableFloatStateOf((p.value("widgetOpacity", "85").toFloatOrNull() ?: 85f).coerceIn(35f, 100f))
+    }
+
+    val effectiveWidgetStyle = if (widgetStyle == "follow") {
+        when (curTheme) {
+            "oled_gold", "oled" -> "oled_gold"
+            "sky" -> "sky"
+            "paper", "light" -> "paper"
+            "dynamic" -> "dynamic"
+            "deep_night" -> "pill"
+            else -> "glass"
+        }
+    } else widgetStyle
 
     Page {
-        Hero(Sky.ASR) {
-            Text("معاينة", style = fonts.labelMedium)
-            Text("صلاة", style = fonts.headlineLarge)
-            Pill("تباين عالٍ مُتحقق منه")
+        Panel {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("ثيمات التطبيق", Modifier.weight(1f), style = fonts.titleMedium)
+                FilterChip(
+                    selected = curTheme == "auto",
+                    onClick = { vm.save("theme", "auto") },
+                    label = { Text("تلقائي", style = fonts.labelSmall) }
+                )
+            }
+            AppThemePresets.chunked(2).forEach { pair ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    pair.forEach { preset ->
+                        val selected = curTheme == preset.id
+                        Surface(
+                            onClick = { vm.save("theme", preset.id) },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(16.dp),
+                            color = preset.previewCard,
+                            border = BorderStroke(
+                                width = if (selected) 2.2.dp else 1.dp,
+                                color = if (selected) preset.previewAccent else preset.previewBorder
+                            )
+                        ) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Box(Modifier.size(16.dp).clip(CircleShape).background(preset.previewBg).border(1.dp, preset.previewBorder, CircleShape))
+                                        Box(Modifier.size(16.dp).clip(CircleShape).background(preset.previewAccent))
+                                    }
+                                    if (selected) Icon(Icons.Outlined.CheckCircle, null, Modifier.size(18.dp), tint = preset.previewAccent)
+                                }
+                                Text(
+                                    preset.ar,
+                                    style = fonts.titleSmall,
+                                    color = if (preset.isDark) Color(0xfff4faf8) else Color(0xff1c2b24),
+                                    maxLines = 1
+                                )
+                                Text(
+                                    preset.subtitle,
+                                    style = fonts.labelSmall,
+                                    color = if (preset.isDark) Color(0xffb5c8c4) else Color(0xff5a5649),
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
 
-        Appearance(vm)
-
         Panel {
-            Text("لون التمييز", style = fonts.titleMedium)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                AccentPalettes.forEach { pal ->
-                    val selected = pal.id == accent
-                    Box(
-                        Modifier
-                            .size(46.dp)
-                            .clip(CircleShape)
-                            .background(pal.dayPrimary)
-                            .border(if (selected) 3.dp else 1.dp, if (selected) colors.onSurface else colors.outlineVariant, CircleShape)
-                            .clickable { vm.save("accent", pal.id) },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (selected) Icon(Icons.Outlined.Check, pal.id, tint = Color.White)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("مظهر الويدجت", Modifier.weight(1f), style = fonts.titleMedium)
+                Pill("${widgetOpacity.toInt()}%")
+            }
+            // Live Widget Preview over realistic wallpaper gradient
+            val alpha = widgetOpacity / 100f
+            val wColors = when (effectiveWidgetStyle) {
+                "oled_gold" -> listOf(Color.Black.copy(alpha = alpha), Color(0xffd4af37).copy(alpha = 0.65f), Color.White, Color(0xffb8b0a0), Color.White.copy(alpha = 0.07f), Color(0xffd4af37).copy(alpha = 0.22f), Color(0xfffde68a))
+                "sky" -> listOf(Color(0xff14344d).copy(alpha = alpha), Color.White.copy(alpha = 0.28f), Color.White, Color.White.copy(alpha = 0.80f), Color.Black.copy(alpha = 0.22f), Color.White.copy(alpha = 0.25f), Color.White)
+                "paper" -> listOf(Color(0xfffaf6ec).copy(alpha = alpha), Color(0xffbe9858).copy(alpha = 0.6f), Color(0xff1b2a24), Color(0xff5b6d65), Color(0xff105c4e).copy(alpha = 0.08f), Color(0xff105c4e), Color.White)
+                "dynamic" -> listOf(colors.surface.copy(alpha = alpha), colors.primary.copy(alpha = 0.45f), colors.onSurface, colors.onSurfaceVariant, colors.surfaceVariant.copy(alpha = 0.55f), colors.primary, colors.onPrimary)
+                "pill" -> listOf(Color(0xff0c1a1c).copy(alpha = alpha), Color.White.copy(alpha = 0.16f), Color(0xfff4faf8), Color(0xffb5cdc8), Color.Transparent, Color(0xff0e7c6b), Color.White)
+                else -> listOf(Color(0xff0f1c1e).copy(alpha = alpha * 0.82f), Color.White.copy(alpha = 0.22f), Color(0xfff4faf8), Color(0xffc0dad4), Color.White.copy(alpha = 0.09f), Color(0xff14a88a), Color.White)
+            }
+            val wBg = wColors[0]
+            val wBorder = wColors[1]
+            val wText = wColors[2]
+            val wSub = wColors[3]
+            val wPill = wColors[4]
+            val wActiveBg = wColors[5]
+            val wActiveFg = wColors[6]
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Brush.linearGradient(listOf(Color(0xff0d2229), Color(0xff1b4b4a), Color(0xff7d5c32))))
+                    .padding(12.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(if (effectiveWidgetStyle == "pill") 28.dp else 20.dp),
+                    color = wBg,
+                    border = BorderStroke(1.dp, wBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (effectiveWidgetStyle != "pill") {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text("الفجر · 05:52", style = fonts.titleSmall.tnum(), color = wText)
+                                Text("7 رجب 1448", style = fonts.labelSmall, color = wSub)
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            listOf("فجر" to "05:52", "ظهر" to "13:26", "عصر" to "15:03", "مغرب" to "17:24", "عشاء" to "18:45").forEachIndexed { idx, (lbl, tm) ->
+                                val act = idx == 0
+                                Column(
+                                    Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(if (act) wActiveBg else wPill)
+                                        .padding(vertical = 6.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Text(lbl, style = fonts.labelSmall, color = if (act) wActiveFg else wSub, maxLines = 1)
+                                    Text(tm, style = fonts.labelSmall.tnum(), color = if (act) wActiveFg else wText, maxLines = 1)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            val wStyles = listOf(
+                "follow" to "مثل التطبيق",
+                "glass" to "زجاجي",
+                "oled_gold" to "OLED ذهبي",
+                "sky" to "سماء المسجد",
+                "pill" to "كبسولة",
+                "paper" to "ورقي",
+                "dynamic" to "خلفيتك"
+            )
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                wStyles.forEach { (id, lbl) ->
+                    FilterChip(
+                        selected = widgetStyle == id,
+                        onClick = {
+                            vm.save("widgetStyle", id)
+                            scope.launch(Dispatchers.IO) { com.tsouli.salat.widget.refreshWidget(ctx) }
+                        },
+                        label = { Text(lbl, style = fonts.labelSmall) }
+                    )
+                }
+            }
+            PairLine("شفافية الويدجت", "${widgetOpacity.toInt()}%")
+            Slider(
+                value = widgetOpacity,
+                onValueChange = { widgetOpacity = it },
+                valueRange = 35f..100f,
+                onValueChangeFinished = {
+                    vm.save("widgetOpacity", widgetOpacity.toInt())
+                    scope.launch(Dispatchers.IO) { com.tsouli.salat.widget.refreshWidget(ctx) }
+                },
+                colors = SliderDefaults.colors(inactiveTrackColor = extras.track)
+            )
+        }
+
+        if (curTheme in listOf("auto", "light", "dark", "oled")) {
+            Panel {
+                Text("لون التمييز", style = fonts.titleMedium)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    AccentPalettes.forEach { pal ->
+                        val selected = pal.id == accent
+                        Box(
+                            Modifier
+                                .size(46.dp)
+                                .clip(CircleShape)
+                                .background(pal.dayPrimary)
+                                .border(if (selected) 3.dp else 1.dp, if (selected) colors.onSurface else colors.outlineVariant, CircleShape)
+                                .clickable { vm.save("accent", pal.id) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (selected) Icon(Icons.Outlined.Check, pal.id, tint = Color.White)
+                        }
                     }
                 }
             }

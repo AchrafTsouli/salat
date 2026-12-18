@@ -4,7 +4,6 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.*
 import androidx.glance.*
 import androidx.glance.action.*
@@ -15,78 +14,132 @@ import androidx.glance.text.*
 import androidx.glance.unit.ColorProvider
 import com.tsouli.salat.MainActivity
 import com.tsouli.salat.core.database.*
+import com.tsouli.salat.core.designsystem.Sky
 import com.tsouli.salat.feature.*
 import kotlinx.coroutines.flow.first
 
 class TasbihWidget : GlanceAppWidget() {
+    override val sizeMode = SizeMode.Responsive(
+        setOf(DpSize(110.dp, 55.dp), DpSize(110.dp, 110.dp))
+    )
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val p = context.preferences.data.first()
         val state = p.tasbihState()
         val labels = HisnData.sequence(context)
         val dhikr = labels.getOrElse(state.step) { "" }
+        val spec = resolveWidgetSpec(context, p, Sky.ISHA)
         val openIntent = Intent(context, MainActivity::class.java).apply {
             putExtra("route", "tasbih")
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
 
         provideContent {
-            val bg = ColorProvider(Color(0xFF0C2223))
-            val accent = ColorProvider(Color(0xFF056859))
-            val soft = ColorProvider(Color(0xFF204A45))
-            val white = ColorProvider(Color.White)
-            val muted = ColorProvider(Color(0xFFC4D6CF))
+            val compact = LocalSize.current.height < 90.dp
+            val bgBmp = renderWidgetBackground(
+                spec = spec,
+                sky = Sky.ISHA,
+                widthPx = 360,
+                heightPx = if (compact) 160 else 340,
+                cornerRadiusPx = 56f
+            )
+            val primaryText = ColorProvider(spec.textPrimary)
+            val mutedText = ColorProvider(spec.textMuted)
+            val accentBg = ColorProvider(spec.activePillBg)
+            val accentFg = ColorProvider(spec.activePillFg)
+            val softBg = ColorProvider(spec.pillBg)
 
-            Column(
-                GlanceModifier
-                    .fillMaxSize()
-                    .background(bg)
-                    .padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Column(
-                    GlanceModifier.fillMaxWidth().clickable(actionStartActivity(openIntent)),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        "التسبيح",
-                        style = TextStyle(color = muted, fontSize = 12.sp)
-                    )
-                    if(dhikr.isNotEmpty()) {
-                        Text(
-                            dhikr,
-                            style = TextStyle(color = white, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                        )
-                    }
-                    Text(
-                        "${state.count} / ${state.currentTarget}",
-                        style = TextStyle(color = white, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                    )
-                }
-                Spacer(GlanceModifier.height(8.dp))
-                Row(
-                    GlanceModifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        GlanceModifier
-                            .background(soft)
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
-                            .clickable(actionRunCallback<TasbihResetAction>()),
-                        contentAlignment = Alignment.Center
+            Box(GlanceModifier.fillMaxSize()) {
+                Image(
+                    provider = ImageProvider(bgBmp),
+                    contentDescription = null,
+                    modifier = GlanceModifier.fillMaxSize(),
+                    contentScale = ContentScale.FillBounds
+                )
+                if (compact) {
+                    Row(
+                        GlanceModifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("↺", style = TextStyle(color = white, fontSize = 16.sp, fontWeight = FontWeight.Bold))
+                        Column(
+                            GlanceModifier.defaultWeight().clickable(actionStartActivity(openIntent))
+                        ) {
+                            Text(
+                                if (dhikr.isNotEmpty()) dhikr else "التسبيح",
+                                style = TextStyle(color = mutedText, fontSize = 11.sp),
+                                maxLines = 1
+                            )
+                            Text(
+                                "${state.count} / ${state.currentTarget}",
+                                style = TextStyle(color = primaryText, fontSize = 17.sp, fontWeight = FontWeight.Bold),
+                                maxLines = 1
+                            )
+                        }
+                        Box(
+                            GlanceModifier
+                                .background(accentBg)
+                                .cornerRadius(18.dp)
+                                .padding(horizontal = 14.dp, vertical = 6.dp)
+                                .clickable(actionRunCallback<TasbihIncrementAction>()),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("+", style = TextStyle(color = accentFg, fontSize = 18.sp, fontWeight = FontWeight.Bold))
+                        }
                     }
-                    Spacer(GlanceModifier.width(12.dp))
-                    Box(
+                } else {
+                    Column(
                         GlanceModifier
-                            .background(accent)
-                            .padding(horizontal = 22.dp, vertical = 6.dp)
-                            .clickable(actionRunCallback<TasbihIncrementAction>()),
-                        contentAlignment = Alignment.Center
+                            .fillMaxSize()
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text("+", style = TextStyle(color = white, fontSize = 18.sp, fontWeight = FontWeight.Bold))
+                        Column(
+                            GlanceModifier.fillMaxWidth().clickable(actionStartActivity(openIntent)),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text("التسبيح", style = TextStyle(color = mutedText, fontSize = 11.sp))
+                            if (dhikr.isNotEmpty()) {
+                                Text(
+                                    dhikr,
+                                    style = TextStyle(color = primaryText, fontSize = 14.sp, fontWeight = FontWeight.Bold),
+                                    maxLines = 1
+                                )
+                            }
+                            Spacer(GlanceModifier.height(4.dp))
+                            Text(
+                                "${state.count} / ${state.currentTarget}",
+                                style = TextStyle(color = primaryText, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                            )
+                        }
+                        Spacer(GlanceModifier.height(10.dp))
+                        Row(
+                            GlanceModifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                GlanceModifier
+                                    .background(softBg)
+                                    .cornerRadius(16.dp)
+                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                                    .clickable(actionRunCallback<TasbihResetAction>()),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("↺", style = TextStyle(color = primaryText, fontSize = 16.sp, fontWeight = FontWeight.Bold))
+                            }
+                            Spacer(GlanceModifier.width(10.dp))
+                            Box(
+                                GlanceModifier
+                                    .background(accentBg)
+                                    .cornerRadius(16.dp)
+                                    .padding(horizontal = 24.dp, vertical = 6.dp)
+                                    .clickable(actionRunCallback<TasbihIncrementAction>()),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("+", style = TextStyle(color = accentFg, fontSize = 18.sp, fontWeight = FontWeight.Bold))
+                            }
+                        }
                     }
                 }
             }

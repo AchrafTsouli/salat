@@ -36,7 +36,13 @@ This folder used to be `D:\Projects\personal\android-mods\muslim-app`. It is now
     - Blocked marking future dates or future prayers of today in `PrayerTrackingScreen` (consistent with Home/Days).
   - **In-App GitHub Releases Auto-Updater (`core/update/Updater.kt`, `MoreSettings.kt`, `Prayers.kt`, `MainActivity.kt`):**
     - Checks `https://api.github.com/repos/AchrafTsouli/salat/releases/latest` automatically every 6h on startup (and on-demand in `حول التطبيق`), compares SemVer tag vs installed `versionName`, downloads the `.apk` asset with live progress bar, and launches Android's Package Installer via `FileProvider` (`REQUEST_INSTALL_PACKAGES`).
-    - Current release: `v1.1.0` (`versionCode = 2`). Note: `AchrafTsouli/salat` must be Public on GitHub for unauthenticated user devices to fetch latest releases automatically.
+    - Current public GitHub Release: `v1.2.0` (`versionCode = 3`) on `AchrafTsouli/salat` (Public).
+  - **Live Lock-Screen Notification (`LivePrayerNotif.kt`, `notif_prayer_live.xml`, `LiveNotifTest.kt`):**
+    - Silent `IMPORTANCE_DEFAULT` + `VISIBILITY_PUBLIC` ongoing notification (`SalatLive`) with native Android `<Chronometer>`, mosque icon, Hijri date + City, and quick actions.
+    - 3 exact transitions: normal (`-time`) > 15m before adhan, **RED** (`-time`) within 15m before adhan, and **`+time`** counting UP for 30m after adhan before automatically switching to the next prayer.
+  - **6 Flagship App Themes & Redesigned Responsive Widgets (`Theme.kt`, `WidgetTheme.kt`, `NextWidget.kt`, `ExtraWidgets.kt`, `TasbihWidget.kt`, `MoreSettings.kt`):**
+    - Added 6 WCAG-AA verified app themes (`زمرد زجاجي`, `OLED ذهبي`, `سماء المسجد`, `ليل عميق`, `ورقي كريمي`, `Material You`) + integrated Widget Studio (`المظهر والويدجت`) with live preview, style selector, and opacity slider (`35%–100%`).
+    - Redesigned all 4 Glance widgets (`Next` 2×1/4×1/4×2, `Today` 4×1 pill bar ↔ 4×2 card, `Verse` 4×1/4×2 Warsh/Hafs aware, `Tasbih` 2×1/2×2) with anti-aliased rounded backgrounds, borders, user opacity, and live ticking `<Chronometer>` pills.
   - **Indoor GPS & Foreground Adhan Popup (`Setup.kt`, `Alarms.kt`, `AndroidManifest.xml`):**
     - `Gps` queries `FUSED_PROVIDER`, `NETWORK_PROVIDER`, and `GPS_PROVIDER` in parallel with instant `<30 min` last-known fallback (verified live on phone: `تم حفظ الموقع → سلا · MA · Africa/Casablanca`).
     - `AdhanService` launches `MainActivity("ring")` directly on top of active apps (`SYSTEM_ALERT_WINDOW` check added to `حالة النظام`).

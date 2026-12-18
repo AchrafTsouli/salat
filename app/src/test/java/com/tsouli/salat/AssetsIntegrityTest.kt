@@ -2,8 +2,13 @@ package com.tsouli.salat
 
 import com.tsouli.salat.core.designsystem.AccentPalettes
 import com.tsouli.salat.core.designsystem.Day
+import com.tsouli.salat.core.designsystem.DeepNightTheme
+import com.tsouli.salat.core.designsystem.GlassTheme
 import com.tsouli.salat.core.designsystem.Night
+import com.tsouli.salat.core.designsystem.OledGoldTheme
 import com.tsouli.salat.core.designsystem.OledNight
+import com.tsouli.salat.core.designsystem.PaperCreamTheme
+import com.tsouli.salat.core.designsystem.SkyMosqueTheme
 import com.tsouli.salat.feature.MushafLine
 import com.tsouli.salat.feature.Verse
 import com.tsouli.salat.feature.buildHafsToWarshMap
@@ -77,6 +82,18 @@ class AssetsIntegrityTest {
         assertTrue(contrast(Night.onError, Night.error) >= 4.5, "Night crimson error")
         assertTrue(contrast(Color(0xff794217), Color(0xfffff0d9)) >= 4.5, "Day warm gold pill")
         assertTrue(contrast(Color(0xffffd197), Color(0xff3d2f22)) >= 4.5, "Night warm gold pill")
+        for ((name, scheme) in listOf(
+            "glass" to GlassTheme,
+            "oled_gold" to OledGoldTheme,
+            "sky" to SkyMosqueTheme,
+            "deep_night" to DeepNightTheme,
+            "paper" to PaperCreamTheme
+        )) {
+            assertTrue(contrast(scheme.onSurface, scheme.surface) >= 4.5, "$name text/surface")
+            assertTrue(contrast(scheme.onSurfaceVariant, scheme.surface) >= 4.5, "$name muted/surface")
+            assertTrue(contrast(scheme.primary, scheme.onPrimary) >= 4.5, "$name primary/onPrimary")
+            assertTrue(contrast(scheme.onPrimaryContainer, scheme.primaryContainer) >= 4.5, "$name container")
+        }
     }
 
     @Test

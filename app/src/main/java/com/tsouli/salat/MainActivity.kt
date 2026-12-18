@@ -161,6 +161,7 @@ private data class DrawerEntry(val route: String, val icon: ImageVector, val lab
             DrawerEntry("zakat", Icons.Outlined.Calculate, "الزكاة"),
         ),
         "التطبيق" to listOf(
+            DrawerEntry("appearance", Icons.Outlined.Palette, "المظهر والويدجت"),
             DrawerEntry("settings", Icons.Outlined.Settings, "الإعدادات"),
             DrawerEntry("backup", Icons.Outlined.CloudDone, "النسخ الاحتياطي"),
             DrawerEntry("status", Icons.Outlined.Shield, "حالة النظام"),
