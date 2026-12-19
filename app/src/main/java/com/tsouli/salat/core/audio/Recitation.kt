@@ -87,12 +87,25 @@ data class Playback(
     val loading: Boolean = false,
     val error: Boolean = false,
     val speed: Float = 1f,
-    val voice: Int = 0
+    val voice: Int = 0,
+    val sleepUntilMs: Long = 0L,
+    val sleepAtEndOfSurah: Boolean = false
 )
 
 object Audio {
     val state = MutableStateFlow(Playback())
-    fun command(ctx: Context, action: String, id: Int = 0, voice: Int = 0, end: Int = 0, times: Int = 1, pause: Int = 0, riwaya: String = "warsh") {
+    fun command(
+        ctx: Context,
+        action: String,
+        id: Int = 0,
+        voice: Int = 0,
+        end: Int = 0,
+        times: Int = 1,
+        pause: Int = 0,
+        riwaya: String = "warsh",
+        sleepMinutes: Int = -1,
+        speedVal: Float = 0f
+    ) {
         ctx.startService(
             Intent(ctx, Recitation::class.java).setAction(action)
                 .putExtra("id", id)
@@ -101,6 +114,8 @@ object Audio {
                 .putExtra("times", times)
                 .putExtra("pause", pause)
                 .putExtra("riwaya", riwaya)
+                .putExtra("sleepMinutes", sleepMinutes)
+                .putExtra("speedVal", speedVal)
         )
     }
 }
@@ -112,10 +127,54 @@ object Audio {
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var gap: Job? = null
     private var loading: Job? = null
+    private var sleepJob: Job? = null
+    private var sleepUntilMs: Long = 0L
+    private var sleepAtEndOfSurah: Boolean = false
     private var voice = 0
     private var seconds = 0
     private var noticeId = 0
     private var activeRiwaya = "warsh"
+
+    private fun publishState() {
+        val rawId = player.currentMediaItem?.mediaId
+        if (rawId == null) {
+            Audio.state.value = Audio.state.value.copy(
+                speed = player.playbackParameters.speed,
+                sleepUntilMs = sleepUntilMs,
+                sleepAtEndOfSurah = sleepAtEndOfSurah
+            )
+            return
+        }
+        val ids = rawId.split(',').mapNotNull { it.toIntOrNull() }
+        val primaryId = ids.firstOrNull() ?: return
+        val list = book.versesAll(activeRiwaya)
+        val v = list.getOrNull(primaryId - 1) ?: return
+        Audio.state.value = Playback(
+            id = primaryId,
+            activeIds = ids.toSet(),
+            surah = v.s,
+            ayah = v.n,
+            riwaya = activeRiwaya,
+            playing = player.isPlaying,
+            loading = player.playbackState == Player.STATE_BUFFERING,
+            error = player.playerError != null,
+            speed = player.playbackParameters.speed,
+            voice = voice,
+            sleepUntilMs = sleepUntilMs,
+            sleepAtEndOfSurah = sleepAtEndOfSurah
+        )
+        if (primaryId != noticeId && v.sajda) {
+            noticeId = primaryId
+            notice(945, "سجدة", v.ref)
+        }
+    }
+
+    private fun clearSleep() {
+        sleepJob?.cancel()
+        sleepJob = null
+        sleepUntilMs = 0L
+        sleepAtEndOfSurah = false
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -129,27 +188,10 @@ object Audio {
         session = MediaSession.Builder(this, player).build()
         player.addListener(object : Player.Listener {
             override fun onEvents(p: Player, events: Player.Events) {
-                val rawId = p.currentMediaItem?.mediaId ?: return
-                val ids = rawId.split(',').mapNotNull { it.toIntOrNull() }
-                val primaryId = ids.firstOrNull() ?: return
-                val list = book.versesAll(activeRiwaya)
-                val v = list.getOrNull(primaryId - 1) ?: return
-                Audio.state.value = Playback(
-                    id = primaryId,
-                    activeIds = ids.toSet(),
-                    surah = v.s,
-                    ayah = v.n,
-                    riwaya = activeRiwaya,
-                    playing = p.isPlaying,
-                    loading = p.playbackState == Player.STATE_BUFFERING,
-                    error = p.playerError != null,
-                    speed = p.playbackParameters.speed,
-                    voice = voice
-                )
-                if (primaryId != noticeId && v.sajda) {
-                    noticeId = primaryId
-                    notice(945, "سجدة", v.ref)
+                if (sleepAtEndOfSurah && p.playbackState == Player.STATE_ENDED) {
+                    clearSleep()
                 }
+                publishState()
             }
 
             override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
@@ -225,8 +267,35 @@ object Audio {
             }
             "next" -> player.seekToNextMediaItem()
             "prev" -> player.seekToPreviousMediaItem()
-            "speed" -> player.setPlaybackSpeed(if (player.playbackParameters.speed >= 1.5f) .75f else player.playbackParameters.speed + .25f)
+            "speed" -> {
+                val custom = intent.getFloatExtra("speedVal", 0f)
+                val next = if (custom > 0f) custom.coerceIn(0.75f, 1.5f)
+                else if (player.playbackParameters.speed >= 1.5f) .75f else player.playbackParameters.speed + .25f
+                player.setPlaybackSpeed(next)
+                publishState()
+            }
+            "sleep" -> {
+                val mins = intent.getIntExtra("sleepMinutes", 0)
+                clearSleep()
+                when {
+                    mins == -2 -> {
+                        sleepAtEndOfSurah = true
+                    }
+                    mins > 0 -> {
+                        val ms = mins * 60_000L
+                        sleepUntilMs = System.currentTimeMillis() + ms
+                        sleepJob = scope.launch {
+                            delay(ms)
+                            player.pause()
+                            clearSleep()
+                            publishState()
+                        }
+                    }
+                }
+                publishState()
+            }
             "close" -> {
+                clearSleep()
                 loading?.cancel()
                 player.stop()
                 player.clearMediaItems()

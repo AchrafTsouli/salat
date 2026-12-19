@@ -88,6 +88,16 @@ import kotlinx.coroutines.*
                 style = fonts.headlineLarge.copy(fontSize = 62.sp, lineHeight = 72.sp).tnum(),
                 color = Color.White
             )
+            if (!state.test && p.iqamaEnabled() && p.iqamaMinutes(state.i) > 0L) {
+                Surface(shape = CircleShape, color = Color(0xFFD4AF37).copy(alpha = 0.25f)) {
+                    Text(
+                        "الإقامة بعد ${amount(p.iqamaMinutes(state.i).toInt(), "دقيقة")}",
+                        Modifier.padding(horizontal = 14.dp, vertical = 5.dp),
+                        style = fonts.labelMedium,
+                        color = Color(0xFFF6D365)
+                    )
+                }
+            }
             Action("إيقاف الأذان", dangerSolid = true) { activity.stopAudio() }
             if (!state.test) GoPrayButtons(vm, p, state.i) { activity.stopAudio() }
             dua?.let { d ->
@@ -297,6 +307,10 @@ import kotlinx.coroutines.*
             Switch(p.alarmsEnabled(), { vm.save("enabled", it) })
         }
         Toggle(vm, p, "persistent", "إشعار الصلاة القادمة")
+        Toggle(vm, p, "iqamaEnabled", "عدّاد الإقامة بعد الأذان (الإشعار والويدجت)", default = true)
+        if (p.iqamaEnabled()) {
+            Toggle(vm, p, "iqamaNotify", "تذكير قبل الإقامة بـ 3 دقائق", default = true)
+        }
         Toggle(vm, p, "adhkar0", "أذكار الصباح بعد الفجر بربع ساعة")
         Toggle(vm, p, "adhkar3", "أذكار المساء بعد العصر بربع ساعة")
         Toggle(vm, p, "friday", "تذكير الجمعة")

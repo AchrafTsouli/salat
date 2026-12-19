@@ -66,4 +66,20 @@ class LiveNotifTest {
         assertEquals("-", liveNotifSign(countDown = true))
         assertEquals("+", liveNotifSign(countDown = false))
     }
+
+    @Test
+    fun iqamaCountdownTransitionsToAfterAdhanThenNextPrayer() {
+        val iqamaAt5Min = resolveLiveNotifState(schedule, asr.plus(Duration.ofMinutes(5)), iqamaMinutesFor = { 15L })
+        assertEquals(LiveNotifMode.IQAMA_COUNTDOWN, iqamaAt5Min.mode)
+        assertEquals(3, iqamaAt5Min.prayerIndex)
+        assertTrue(iqamaAt5Min.countDown)
+        assertEquals(Duration.ofMinutes(10).toMillis(), iqamaAt5Min.offsetMillis)
+        assertEquals(asr.plus(Duration.ofMinutes(15)), iqamaAt5Min.nextTransitionAt)
+
+        val afterIqamaAt20Min = resolveLiveNotifState(schedule, asr.plus(Duration.ofMinutes(20)), iqamaMinutesFor = { 15L })
+        assertEquals(LiveNotifMode.AFTER_ADHAN, afterIqamaAt20Min.mode)
+        assertFalse(afterIqamaAt20Min.countDown)
+        assertEquals(Duration.ofMinutes(20).toMillis(), afterIqamaAt20Min.offsetMillis)
+        assertEquals(asr.plus(Duration.ofMinutes(30)), afterIqamaAt20Min.nextTransitionAt)
+    }
 }

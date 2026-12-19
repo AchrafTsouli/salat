@@ -162,34 +162,35 @@ import org.json.JSONObject
                     .padding(12.dp)
             ) {
                 Surface(
-                    shape = RoundedCornerShape(if (effectiveWidgetStyle == "pill") 28.dp else 20.dp),
+                    shape = RoundedCornerShape(24.dp),
                     color = wBg,
                     border = BorderStroke(1.dp, wBorder),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (effectiveWidgetStyle != "pill") {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text("الفجر · 05:52", style = fonts.titleSmall.tnum(), color = wText)
-                                Text("7 رجب 1448", style = fonts.labelSmall, color = wSub)
+                    Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Box(
+                                Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(wActiveBg.copy(alpha = 0.22f)),
+                                Alignment.Center
+                            ) {
+                                Icon(Icons.Outlined.Mosque, null, Modifier.size(20.dp), tint = wActiveBg)
                             }
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            listOf("فجر" to "05:52", "ظهر" to "13:26", "عصر" to "15:03", "مغرب" to "17:24", "عشاء" to "18:45").forEachIndexed { idx, (lbl, tm) ->
-                                val act = idx == 0
-                                Column(
-                                    Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(if (act) wActiveBg else wPill)
-                                        .padding(vertical = 6.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    Text(lbl, style = fonts.labelSmall, color = if (act) wActiveFg else wSub, maxLines = 1)
-                                    Text(tm, style = fonts.labelSmall.tnum(), color = if (act) wActiveFg else wText, maxLines = 1)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text("10 رجب 1448 · الدار البيضاء", style = fonts.labelSmall, color = wSub, maxLines = 1)
+                                    Surface(shape = CircleShape, color = wActiveBg.copy(alpha = 0.24f)) {
+                                        Text("- 1:14:22", Modifier.padding(horizontal = 8.dp, vertical = 2.dp), style = fonts.labelSmall.tnum(), color = wActiveBg)
+                                    }
                                 }
+                                Text("المغرب، 17:27", style = fonts.titleSmall.tnum(), color = wText, maxLines = 1)
                             }
                         }
+                        LinearProgressIndicator(
+                            progress = { 0.68f },
+                            modifier = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape),
+                            color = wActiveBg,
+                            trackColor = wSub.copy(alpha = 0.25f)
+                        )
                     }
                 }
             }
@@ -207,8 +208,10 @@ import org.json.JSONObject
                     FilterChip(
                         selected = widgetStyle == id,
                         onClick = {
-                            vm.save("widgetStyle", id)
-                            scope.launch(Dispatchers.IO) { com.tsouli.salat.widget.refreshWidget(ctx) }
+                            scope.launch(Dispatchers.IO) {
+                                ctx.preferences.edit { it[stringPreferencesKey("widgetStyle")] = id }
+                                com.tsouli.salat.widget.refreshWidget(ctx)
+                            }
                         },
                         label = { Text(lbl, style = fonts.labelSmall) }
                     )
@@ -220,8 +223,11 @@ import org.json.JSONObject
                 onValueChange = { widgetOpacity = it },
                 valueRange = 35f..100f,
                 onValueChangeFinished = {
-                    vm.save("widgetOpacity", widgetOpacity.toInt())
-                    scope.launch(Dispatchers.IO) { com.tsouli.salat.widget.refreshWidget(ctx) }
+                    val op = widgetOpacity.toInt().toString()
+                    scope.launch(Dispatchers.IO) {
+                        ctx.preferences.edit { it[stringPreferencesKey("widgetOpacity")] = op }
+                        com.tsouli.salat.widget.refreshWidget(ctx)
+                    }
                 },
                 colors = SliderDefaults.colors(inactiveTrackColor = extras.track)
             )
@@ -254,7 +260,7 @@ import org.json.JSONObject
             val scales = listOf("0.9" to "90%", "1.0" to "100%", "1.1" to "110%", "1.2" to "120%")
             SegmentedBar(
                 labels = scales.map { it.second },
-                selectedIndex = scales.indexOfFirst { it.first == p.value("fontScale", "1.0") }.coerceAtLeast(1),
+                selectedIndex = scales.indexOfFirst { it.first == p.value("fontScale", "1.0") }.let { if (it < 0) 1 else it },
                 onSelect = { vm.save("fontScale", scales[it].first) }
             )
         }

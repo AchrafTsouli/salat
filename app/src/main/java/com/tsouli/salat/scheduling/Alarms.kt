@@ -207,6 +207,7 @@ object Planner {
         val schedule = p.schedule()
         val events = schedule.period(now)
         LivePrayerNotif.update(ctx, p, now)
+        TravelSync.syncSchedule(ctx, p.value("autoTravel", "true") == "true")
         val enabled = p.alarmsEnabled() && ctx.canRing()
         val used = mutableSetOf<Int>()
         if (enabled) for ((i, time) in events) {
@@ -229,8 +230,10 @@ object Planner {
             if (isRam && i == 4 && p.value("iftarReminder") == "true") plan("iftar", 5, -10)
             if (i == 5 && p.value("fastReminder") == "true" && recommendedFasts(time.toLocalDate().plusDays(1), sh).any { it != FastKind.RAMADAN }) plan("fast", 5, 0)
             if (i == 5 && p.value("khatmReminder") == "true") plan("khatm", 6, 30)
+            val iqamaMins = p.iqamaMinutes(i)
+            if (iqamaMins >= 5L && p.value("iqamaNotify", "true") == "true") plan("iqama", 7, iqamaMins - 3L)
         }
-        for (index in 0..6) for (i in prayers) {
+        for (index in 0..7) for (i in prayers) {
             val id = 100 + index * 10 + i
             if (id !in used) alarm.cancel(ctx.event(id))
         }
@@ -309,6 +312,7 @@ class AlarmReceiver : BroadcastReceiver() {
                         "iftar" -> ctx.notice(id, "الإفطار", "الإفطار بعد 10 دقائق", route = "ramadan")
                         "fast" -> ctx.notice(id, "صيام مستحب غداً", "تذكير بصيام الغد", route = "calendar")
                         "khatm" -> ctx.notice(id, "ورد اليوم", "تابع خطة الختم اليومية", route = "khatm")
+                        "iqama" -> ctx.notice(id, "إقامة $label", "الإقامة بعد 3 دقائق", route = "prayer")
                     }
                 }
                 if (!test) {

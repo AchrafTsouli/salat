@@ -1,9 +1,14 @@
 package com.tsouli.salat.widget
 
 import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
+import android.os.Build
+import android.os.SystemClock
+import android.widget.RemoteViews
 import androidx.compose.ui.unit.*
 import androidx.glance.*
 import androidx.glance.action.*
@@ -14,146 +19,145 @@ import androidx.glance.text.*
 import androidx.glance.unit.ColorProvider
 import com.tsouli.engine.prayers
 import com.tsouli.salat.MainActivity
+import com.tsouli.salat.R
 import com.tsouli.salat.core.database.preferences
 import com.tsouli.salat.core.datastore.value
 import com.tsouli.salat.core.designsystem.Sky
 import com.tsouli.salat.feature.*
 import com.tsouli.salat.scheduling.*
 import java.time.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
-// Responsive Today's Prayer Times Widget (4x1 compact pill bar <-> 4x2 flagship card)
-class TodayWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Responsive(
-        setOf(DpSize(240.dp, 55.dp), DpSize(240.dp, 110.dp))
-    )
-
-    override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val p = context.preferences.data.first()
-        val schedule = p.schedule()
-        val now = Instant.now()
-        val today = now.atZone(schedule.place.zoneAt(LocalDate.now())).toLocalDate()
-        val shift = p.value("shift", "0").toIntOrNull() ?: 0
-        val times = schedule.times(today)
-        val next = schedule.period(now).filter { it.first in prayers }.first { it.second.toInstant() > now }
-        val sky = when (next.first) {
-            0 -> Sky.FAJR
-            2 -> Sky.DOHR
-            3 -> Sky.ASR
-            4 -> Sky.MAGHRIB
-            else -> Sky.ISHA
-        }
-        val spec = resolveWidgetSpec(context, p, sky)
-        val chronoRv = buildWidgetChronometer(context, next.second.toInstant(), spec.badgeFg)
-        val fiveIndices = prayers // 0=Fajr, 2=Dhuhr, 3=Asr, 4=Maghrib, 5=Isha
-
-        provideContent {
-            val compact = LocalSize.current.height < 95.dp || spec.compactPillOnly
-            val bgBmp = renderWidgetBackground(
-                spec = spec,
-                sky = sky,
-                widthPx = 680,
-                heightPx = if (compact) 150 else 310,
-                cornerRadiusPx = if (compact) 74f else 56f
-            )
-            val primaryText = ColorProvider(spec.textPrimary)
-            val mutedText = ColorProvider(spec.textMuted)
-            val pillBg = ColorProvider(spec.pillBg)
-            val activeBg = ColorProvider(spec.activePillBg)
-            val activeFg = ColorProvider(spec.activePillFg)
-            val badgeBg = ColorProvider(spec.badgeBg)
-
-            Box(
-                GlanceModifier
-                    .fillMaxSize()
-                    .clickable(actionStartActivity<MainActivity>())
-            ) {
-                Image(
-                    provider = ImageProvider(bgBmp),
-                    contentDescription = null,
-                    modifier = GlanceModifier.fillMaxSize(),
-                    contentScale = ContentScale.FillBounds
-                )
-                Column(
-                    GlanceModifier
-                        .fillMaxSize()
-                        .padding(horizontal = 12.dp, vertical = if (compact) 6.dp else 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (!compact) {
-                        Row(
-                            GlanceModifier.fillMaxWidth().padding(horizontal = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(GlanceModifier.defaultWeight()) {
-                                Text(
-                                    "${today.hijri(shift)} · ${schedule.place.arabic}",
-                                    style = TextStyle(color = mutedText, fontSize = 11.sp),
-                                    maxLines = 1
-                                )
-                                Text(
-                                    "القادمة: ${prayerLabel(next.first)} ${next.second.hm()}",
-                                    style = TextStyle(color = primaryText, fontSize = 15.sp, fontWeight = FontWeight.Bold),
-                                    maxLines = 1
-                                )
-                            }
-                            Box(
-                                GlanceModifier
-                                    .background(badgeBg)
-                                    .cornerRadius(16.dp)
-                                    .padding(horizontal = 4.dp, vertical = 2.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                AndroidRemoteViews(chronoRv)
-                            }
-                        }
-                        Spacer(GlanceModifier.height(10.dp))
-                    }
-                    Row(
-                        GlanceModifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        fiveIndices.forEachIndexed { idx, pIdx ->
-                            val active = pIdx == next.first
-                            if (idx > 0) Spacer(GlanceModifier.width(5.dp))
-                            Column(
-                                GlanceModifier
-                                    .defaultWeight()
-                                    .background(if (active) activeBg else pillBg)
-                                    .cornerRadius(if (compact) 22.dp else 16.dp)
-                                    .padding(vertical = if (compact) 6.dp else 8.dp, horizontal = 2.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Text(
-                                    shortPrayerName(pIdx),
-                                    style = TextStyle(
-                                        color = if (active) activeFg else mutedText,
-                                        fontSize = 11.sp,
-                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Normal
-                                    ),
-                                    maxLines = 1
-                                )
-                                Spacer(GlanceModifier.height(2.dp))
-                                Text(
-                                    times[pIdx].hm(),
-                                    style = TextStyle(
-                                        color = if (active) activeFg else primaryText,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold
-                                    ),
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                    }
-                }
+/**
+ * Native XML Today's 5-Prayer Bar Widget:
+ * Razor-sharp RTL layout, synced with resolveLiveNotifState (-30m red card, Iqama/+30m gold),
+ * tapping anywhere opens مواقيت الصلاة (route = "prayer").
+ */
+class TodayReceiver : AppWidgetProvider() {
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                updateTodayWidgets(context, appWidgetManager, appWidgetIds)
+                val p = context.preferences.data.first()
+                LivePrayerNotif.update(context, p)
+            } finally {
+                pending.finish()
             }
         }
     }
+
+    override fun onEnabled(context: Context) {
+        super.onEnabled(context)
+        ensureWidgetPeriodicWork(context)
+    }
+
+    override fun onDisabled(context: Context) {
+        maybeCancelWidgetPeriodicWork(context)
+        super.onDisabled(context)
+    }
 }
 
-class TodayReceiver : GlanceAppWidgetReceiver() {
-    override val glanceAppWidget = TodayWidget()
+internal suspend fun updateTodayWidgets(
+    context: Context,
+    mgr: AppWidgetManager = AppWidgetManager.getInstance(context),
+    ids: IntArray = mgr.getAppWidgetIds(ComponentName(context, TodayReceiver::class.java))
+) {
+    if (ids.isEmpty()) return
+    val p = context.preferences.data.first()
+    val schedule = p.schedule()
+    val now = Instant.now()
+    val state = resolveLiveNotifState(
+        schedule = schedule,
+        now = now,
+        iqamaMinutesFor = { idx -> p.iqamaMinutes(idx) }
+    )
+    val today = now.atZone(schedule.place.zoneAt(LocalDate.now())).toLocalDate()
+    val shift = p.value("shift", "0").toIntOrNull() ?: 0
+    val times = schedule.times(today)
+    val styleId = resolveWidgetStyleId(p)
+
+    val isNear = state.mode == LiveNotifMode.NEAR_ADHAN
+    val isGold = state.mode == LiveNotifMode.IQAMA_COUNTDOWN || state.mode == LiveNotifMode.AFTER_ADHAN
+    val isLight = !isNear && styleId == "paper"
+
+    val bgRes = when {
+        isNear -> R.drawable.bg_widget_red
+        styleId == "oled_gold" -> R.drawable.bg_widget_oled
+        styleId == "paper" -> R.drawable.bg_widget_paper
+        styleId == "sky" -> R.drawable.bg_widget_sky
+        else -> R.drawable.bg_widget_glass_dark
+    }
+    val badgeRes = when {
+        isNear -> R.drawable.bg_widget_badge_red
+        isGold || styleId == "oled_gold" -> R.drawable.bg_widget_badge_gold
+        else -> R.drawable.bg_widget_badge_emerald
+    }
+
+    val textPrimary = if (isLight) 0xFF1B2A24.toInt() else Color.WHITE
+    val textMeta = when {
+        isNear -> 0xEBFFFFFF.toInt()
+        isLight -> 0xFF5B6D65.toInt()
+        else -> 0xFFC2DDD7.toInt()
+    }
+    val badgeFg = when {
+        isNear -> Color.WHITE
+        isGold || styleId == "oled_gold" -> if (isLight) 0xFF8A6400.toInt() else 0xFFF6D365.toInt()
+        isLight -> 0xFF0B5D4E.toInt()
+        else -> 0xFF7EF2D4.toInt()
+    }
+
+    val sign = liveNotifSign(state.countDown)
+    val elapsedNow = SystemClock.elapsedRealtime()
+    val chronoBase = if (state.countDown) elapsedNow + state.offsetMillis else elapsedNow - state.offsetMillis
+    val metaPrefix = if (state.mode == LiveNotifMode.IQAMA_COUNTDOWN) {
+        "إقامة ${prayerLabel(state.prayerIndex)} · "
+    } else ""
+    val metaLine = "$metaPrefix${today.hijri(shift)} · ${schedule.place.arabic}"
+
+    val pillIds = intArrayOf(R.id.pill_0, R.id.pill_1, R.id.pill_2, R.id.pill_3, R.id.pill_4)
+    val lblIds = intArrayOf(R.id.pill_lbl_0, R.id.pill_lbl_1, R.id.pill_lbl_2, R.id.pill_lbl_3, R.id.pill_lbl_4)
+    val tmIds = intArrayOf(R.id.pill_tm_0, R.id.pill_tm_1, R.id.pill_tm_2, R.id.pill_tm_3, R.id.pill_tm_4)
+
+    val openPrayer = context.open(932, "open", "prayer")
+
+    val views = RemoteViews(context.packageName, R.layout.widget_today_bar).apply {
+        setInt(R.id.today_root, "setBackgroundResource", bgRes)
+        setInt(R.id.today_badge, "setBackgroundResource", badgeRes)
+        setTextViewText(R.id.today_meta, metaLine)
+        setTextColor(R.id.today_meta, textMeta)
+        setTextViewText(R.id.today_sign, sign)
+        setTextColor(R.id.today_sign, badgeFg)
+        setTextColor(R.id.today_chrono, badgeFg)
+        setChronometer(R.id.today_chrono, chronoBase, null, true)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            setChronometerCountDown(R.id.today_chrono, state.countDown)
+        }
+
+        prayers.forEachIndexed { idx, pIdx ->
+            val active = pIdx == state.prayerIndex
+            val pillBg = when {
+                active && isNear -> R.drawable.bg_widget_badge_red
+                active && (isGold || styleId == "oled_gold") -> R.drawable.bg_widget_badge_gold
+                active -> R.drawable.bg_widget_pill_active
+                else -> R.drawable.bg_widget_pill_idle
+            }
+            setInt(pillIds[idx], "setBackgroundResource", pillBg)
+            setTextViewText(lblIds[idx], shortPrayerName(pIdx))
+            setTextViewText(tmIds[idx], times[pIdx].hm())
+            setTextColor(lblIds[idx], if (active) Color.WHITE else textMeta)
+            setTextColor(tmIds[idx], if (active) Color.WHITE else textPrimary)
+        }
+
+        setOnClickPendingIntent(R.id.today_root, openPrayer)
+    }
+
+    for (appWidgetId in ids) {
+        mgr.updateAppWidget(appWidgetId, views)
+    }
 }
 
 // Responsive Daily Verse Widget (4x1 compact strip <-> 4x2 full card), Warsh/Hafs aware
@@ -249,10 +253,18 @@ private fun loadVerseForWidget(ctx: Context, verseId: Int, riwaya: String): Pair
 
 class VerseReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget = VerseWidget()
+    override fun onEnabled(context: Context) {
+        super.onEnabled(context)
+        ensureWidgetPeriodicWork(context)
+    }
+    override fun onDisabled(context: Context) {
+        maybeCancelWidgetPeriodicWork(context)
+        super.onDisabled(context)
+    }
 }
 
 suspend fun refreshExtraWidgets(ctx: Context) {
+    updateTodayWidgets(ctx)
     val mgr = AppWidgetManager.getInstance(ctx)
-    if (mgr.getAppWidgetIds(ComponentName(ctx, TodayReceiver::class.java)).isNotEmpty()) TodayWidget().updateAll(ctx)
     if (mgr.getAppWidgetIds(ComponentName(ctx, VerseReceiver::class.java)).isNotEmpty()) VerseWidget().updateAll(ctx)
 }

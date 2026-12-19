@@ -18,9 +18,14 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -659,6 +664,60 @@ import kotlinx.coroutines.*
     }
 }
 
+private val mushafAyahMarkerRegex = Regex("\u06dd([٠-٩]+)")
+
+private fun arabicDigitsToWestern(s: String): String = buildString(s.length) {
+    for (ch in s) {
+        if (ch in '\u0660'..'\u0669') append(('0'.code + (ch.code - 0x0660)).toChar())
+        else append(ch)
+    }
+}
+
+@Composable
+private fun AyahNumberMedallion(
+    numberText: String,
+    baseSp: Float,
+    frameGold: Color,
+    inkColor: Color
+) {
+    val digitSp = when (numberText.length) {
+        1 -> (baseSp * 0.50f).coerceIn(8.5f, 13.5f)
+        2 -> (baseSp * 0.44f).coerceIn(8.0f, 12.0f)
+        else -> (baseSp * 0.36f).coerceIn(7.0f, 10.5f)
+    }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize().padding(1.dp)) {
+            val side = size.minDimension * 0.72f
+            val left = (size.width - side) / 2f
+            val top = (size.height - side) / 2f
+            val rectSize = androidx.compose.ui.geometry.Size(side, side)
+            val corner = androidx.compose.ui.geometry.CornerRadius(side * 0.16f, side * 0.16f)
+            val fillTint = frameGold.copy(alpha = 0.16f)
+            val stroke = Stroke(width = (size.minDimension * 0.06f).coerceIn(1.2f, 2.2f))
+            // Classic 8-point Islamic Rub el Hizb / Mushaf ayah frame (two rotated squares)
+            drawRoundRect(fillTint, Offset(left, top), rectSize, corner)
+            rotate(45f, center) {
+                drawRoundRect(fillTint, Offset(left, top), rectSize, corner)
+                drawRoundRect(frameGold, Offset(left, top), rectSize, corner, style = stroke)
+            }
+            drawRoundRect(frameGold, Offset(left, top), rectSize, corner, style = stroke)
+        }
+        Text(
+            text = numberText,
+            style = fonts.labelSmall.copy(
+                fontSize = digitSp.sp,
+                lineHeight = digitSp.sp,
+                fontWeight = FontWeight.Bold,
+                textDirection = TextDirection.Ltr
+            ).tnum(),
+            color = inkColor,
+            maxLines = 1,
+            softWrap = false,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
 @Composable
 private fun MushafPageView(
     pageNum: Int,
@@ -798,45 +857,111 @@ private fun MushafPageView(
                                 val spans = remember(line, riwaya) {
                                     parseMushafLineSpans(line, riwaya, verseIdBySN, maxVerseId)
                                 }
-                                val displayText = remember(line.text, westernDigits) {
-                                    formatLineDigits(line.text, westernDigits)
-                                }
-                                val fittedSp = remember(displayText, maxWidthPx, idealBaseSp, quranFont) {
+                                val fittedSp = remember(line.text, maxWidthPx, idealBaseSp, quranFont) {
                                     val measured = textMeasurer.measure(
-                                        text = AnnotatedString(displayText),
+                                        text = AnnotatedString(line.text),
                                         style = TextStyle(fontFamily = quranFont, fontSize = idealBaseSp.sp, textDirection = TextDirection.Rtl),
                                         maxLines = 1,
                                         softWrap = false
                                     ).size.width.toFloat()
-                                    if (measured > maxWidthPx * 0.97f && measured > 0f) {
-                                        (idealBaseSp * (maxWidthPx * 0.96f / measured)).coerceAtLeast(12.5f)
+                                    if (measured > maxWidthPx * 0.96f && measured > 0f) {
+                                        (idealBaseSp * (maxWidthPx * 0.94f / measured)).coerceAtLeast(12.5f)
                                     } else {
                                         idealBaseSp
                                     }
                                 }
-                                val annotated = remember(displayText, spans, activeVerseIds, bookmarkedIds, activeBg, activeFg, markBg) {
-                                    buildAnnotatedString {
-                                        append(displayText)
-                                        for (sp in spans) {
-                                            when {
-                                                sp.verseId in activeVerseIds -> addStyle(SpanStyle(background = activeBg, color = activeFg), sp.start, sp.end)
-                                                sp.verseId in bookmarkedIds -> addStyle(SpanStyle(background = markBg), sp.start, sp.end)
+                                val (annotated, mappedSpans, inlineMap) = remember(
+                                    line.text, spans, westernDigits, fittedSp, activeVerseIds, bookmarkedIds, activeBg, activeFg, markBg, frameGold, ink
+                                ) {
+                                    if (!westernDigits) {
+                                        val built = buildAnnotatedString {
+                                            append(line.text)
+                                            for (sp in spans) {
+                                                when {
+                                                    sp.verseId in activeVerseIds -> addStyle(SpanStyle(background = activeBg, color = activeFg), sp.start, sp.end)
+                                                    sp.verseId in bookmarkedIds -> addStyle(SpanStyle(background = markBg), sp.start, sp.end)
+                                                }
                                             }
                                         }
+                                        Triple(built, spans, emptyMap<String, InlineTextContent>())
+                                    } else {
+                                        val inline = LinkedHashMap<String, InlineTextContent>()
+                                        val outSpans = ArrayList<LineSpan>(spans.size)
+                                        val built = buildAnnotatedString {
+                                            fun appendChunkWithMedallions(chunk: String, style: SpanStyle?, textColor: Color) {
+                                                var cursor = 0
+                                                for (m in mushafAyahMarkerRegex.findAll(chunk)) {
+                                                    if (m.range.first > cursor) {
+                                                        val part = chunk.substring(cursor, m.range.first)
+                                                        if (style != null) withStyle(style) { append(part) } else append(part)
+                                                    }
+                                                    val numStr = arabicDigitsToWestern(m.groupValues[1])
+                                                    val key = "ayah_${numStr}_${textColor.toArgb()}"
+                                                    if (key !in inline) {
+                                                        val wEm = when (numStr.length) {
+                                                            1 -> 1.28f
+                                                            2 -> 1.40f
+                                                            else -> 1.58f
+                                                        }
+                                                        inline[key] = InlineTextContent(
+                                                            Placeholder(
+                                                                width = (fittedSp * wEm).sp,
+                                                                height = (fittedSp * 1.28f).sp,
+                                                                placeholderVerticalAlign = PlaceholderVerticalAlign.TextCenter
+                                                            )
+                                                        ) {
+                                                            AyahNumberMedallion(numStr, fittedSp, frameGold, textColor)
+                                                        }
+                                                    }
+                                                    if (style != null) withStyle(style) { appendInlineContent(key, "\uFFFD") }
+                                                    else appendInlineContent(key, "\uFFFD")
+                                                    cursor = m.range.last + 1
+                                                }
+                                                if (cursor < chunk.length) {
+                                                    val tail = chunk.substring(cursor)
+                                                    if (style != null) withStyle(style) { append(tail) } else append(tail)
+                                                }
+                                            }
+
+                                            var rawCursor = 0
+                                            for (sp in spans) {
+                                                if (sp.start > rawCursor) {
+                                                    appendChunkWithMedallions(line.text.substring(rawCursor, sp.start), null, ink)
+                                                }
+                                                val newStart = length
+                                                val isActive = sp.verseId in activeVerseIds
+                                                val style = when {
+                                                    isActive -> SpanStyle(background = activeBg, color = activeFg)
+                                                    sp.verseId in bookmarkedIds -> SpanStyle(background = markBg)
+                                                    else -> null
+                                                }
+                                                appendChunkWithMedallions(
+                                                    line.text.substring(sp.start, sp.end),
+                                                    style,
+                                                    if (isActive) activeFg else ink
+                                                )
+                                                outSpans.add(LineSpan(newStart, length, sp.verseId))
+                                                rawCursor = sp.end
+                                            }
+                                            if (rawCursor < line.text.length) {
+                                                appendChunkWithMedallions(line.text.substring(rawCursor), null, ink)
+                                            }
+                                        }
+                                        Triple(built, outSpans, inline)
                                     }
                                 }
-                                var layoutResult by remember(displayText) { mutableStateOf<TextLayoutResult?>(null) }
+                                var layoutResult by remember(annotated) { mutableStateOf<TextLayoutResult?>(null) }
                                 Box(
                                     Modifier
                                         .fillMaxWidth()
                                         .then(if (!isOpeningSpread) Modifier.weight(1f) else Modifier)
-                                        .pointerInput(spans, line) {
+                                        .pointerInput(mappedSpans, line) {
                                             detectTapGestures(
                                                 onTap = { onToggleChrome() },
                                                 onLongPress = { offset ->
                                                     val charIdx = layoutResult?.getOffsetForPosition(offset)
                                                     val tappedId = if (charIdx != null) {
-                                                        spans.firstOrNull { charIdx in it.start..it.end }?.verseId
+                                                        mappedSpans.firstOrNull { charIdx in it.start..it.end }?.verseId
                                                     } else null
                                                     onLineLongPress(spans, tappedId)
                                                 }
@@ -845,8 +970,8 @@ private fun MushafPageView(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
-                                        annotated,
-                                        Modifier.fillMaxWidth(),
+                                        text = annotated,
+                                        modifier = Modifier.fillMaxWidth(),
                                         style = TextStyle(
                                             fontFamily = quranFont,
                                             fontSize = fittedSp.sp,
@@ -855,6 +980,7 @@ private fun MushafPageView(
                                             textDirection = TextDirection.Rtl,
                                             textAlign = TextAlign.Center
                                         ),
+                                        inlineContent = inlineMap,
                                         maxLines = 1,
                                         softWrap = false,
                                         onTextLayout = { layoutResult = it }

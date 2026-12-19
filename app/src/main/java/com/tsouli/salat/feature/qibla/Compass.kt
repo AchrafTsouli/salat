@@ -31,6 +31,9 @@ import kotlin.math.*
     var accuracy by remember { mutableIntStateOf(-1) }
     val declination = remember(place) { GeomagneticField(place.lat.toFloat(), place.lon.toFloat(), 0f, System.currentTimeMillis()).declination }
     DisposableEffect(place, sensor) {
+        var smoothSin = 0.0
+        var smoothCos = 0.0
+        var initialized = false
         val listener = object : SensorEventListener {
             override fun onAccuracyChanged(s: Sensor?, a: Int) { accuracy = a }
             override fun onSensorChanged(e: SensorEvent) {
@@ -38,7 +41,18 @@ import kotlin.math.*
                 SensorManager.getRotationMatrixFromVector(matrix, e.values)
                 val data = FloatArray(3)
                 SensorManager.getOrientation(matrix, data)
-                azimuth = Math.toDegrees(data[0].toDouble()) + declination
+                val rawRad = Math.toRadians(Math.toDegrees(data[0].toDouble()) + declination)
+                if (!initialized) {
+                    smoothSin = sin(rawRad)
+                    smoothCos = cos(rawRad)
+                    initialized = true
+                } else {
+                    // Circular low-pass filter: eliminates jitter and 0°/360° wraparound snaps
+                    val alpha = 0.18
+                    smoothSin += alpha * (sin(rawRad) - smoothSin)
+                    smoothCos += alpha * (cos(rawRad) - smoothCos)
+                }
+                azimuth = Math.toDegrees(atan2(smoothSin, smoothCos))
                 accuracy = e.accuracy
             }
         }

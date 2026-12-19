@@ -18,6 +18,8 @@ import com.tsouli.salat.*
 import com.tsouli.salat.R
 import com.tsouli.salat.core.datastore.*
 import com.tsouli.salat.core.designsystem.*
+import com.tsouli.salat.scheduling.defaultIqamaMinutes
+import com.tsouli.salat.scheduling.iqamaEnabled
 import java.time.*
 import kotlinx.coroutines.*
 
@@ -67,6 +69,9 @@ import kotlinx.coroutines.*
             Toggle(vm, p, "before$i", "تذكير قبل الصلاة")
             if (p.value("before$i") == "true") RangeSetting(vm, p, "lead$i", "المدة", 10, 5, 30)
             Toggle(vm, p, "after$i", "تذكير إن لم تُسجل")
+            if (p.iqamaEnabled()) {
+                RangeSetting(vm, p, "iqama$i", "مدة الإقامة بعد الأذان", defaultIqamaMinutes(i), 0, 45)
+            }
 
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -164,6 +169,9 @@ private fun shareTable(context: android.content.Context, place: Place, names: Li
     var searching by remember { mutableStateOf(false) }
     Page {
         Gps(vm, p)
+        Panel {
+            Toggle(vm, p, "autoTravel", "تحديث المدينة تلقائياً عند السفر (> 25 كم)", default = true)
+        }
         val place = p.schedule().place
         if (p.value("city") == "gps" || p.value("city") == "custom") Pill("${place.arabic} · ${p.schedule().method} · ${place.zone}")
         OutlinedTextField(query, { query = it; world = null }, Modifier.fillMaxWidth(), label = { Text("المدينة (في أي مكان في العالم)") }, singleLine = true)

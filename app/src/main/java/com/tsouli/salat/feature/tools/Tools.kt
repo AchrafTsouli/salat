@@ -22,15 +22,54 @@ import com.tsouli.engine.*
 import com.tsouli.salat.*
 import com.tsouli.salat.core.datastore.*
 import com.tsouli.salat.core.designsystem.*
+import com.tsouli.salat.scheduling.LiveNotifMode
+import com.tsouli.salat.scheduling.iqamaMinutes
+import com.tsouli.salat.scheduling.prayerLabel
+import com.tsouli.salat.scheduling.resolveLiveNotifState
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.time.Duration
+import java.time.Instant
 import java.time.LocalDate
 import kotlin.math.*
 import kotlinx.coroutines.*
+import org.json.JSONArray
 import org.json.JSONObject
 
-data class MosqueItem(val name: String, val lat: Double, val lon: Double, val distanceKm: Double)
+data class MosqueItem(val name: String, val lat: Double, val lon: Double, val distanceKm: Double) {
+    val walkMinutes: Int get() = ((distanceKm / 4.8) * 60.0).roundToInt().coerceAtLeast(1)
+}
+
+private fun loadCachedMosques(ctx: Context, lat: Double, lon: Double): List<MosqueItem> = runCatching {
+    val prefs = ctx.getSharedPreferences("mosques_cache", Context.MODE_PRIVATE)
+    val cLat = prefs.getFloat("lat", Float.NaN).toDouble()
+    val cLon = prefs.getFloat("lon", Float.NaN).toDouble()
+    if (cLat.isNaN() || cLon.isNaN()) return emptyList()
+    if (Place(0, "", "", lat, lon).direction(cLat, cLon).km > 1.5) return emptyList()
+    val arr = JSONArray(prefs.getString("items", "[]") ?: "[]")
+    val origin = Place(0, "", "", lat, lon)
+    List(arr.length()) { idx ->
+        val o = arr.getJSONObject(idx)
+        val mLat = o.getDouble("lat")
+        val mLon = o.getDouble("lon")
+        MosqueItem(o.getString("name"), mLat, mLon, origin.direction(mLat, mLon).km)
+    }.sortedBy { it.distanceKm }
+}.getOrDefault(emptyList())
+
+private fun saveCachedMosques(ctx: Context, lat: Double, lon: Double, list: List<MosqueItem>) {
+    runCatching {
+        val arr = JSONArray()
+        list.forEach { m ->
+            arr.put(JSONObject().put("name", m.name).put("lat", m.lat).put("lon", m.lon))
+        }
+        ctx.getSharedPreferences("mosques_cache", Context.MODE_PRIVATE).edit()
+            .putFloat("lat", lat.toFloat())
+            .putFloat("lon", lon.toFloat())
+            .putString("items", arr.toString())
+            .apply()
+    }
+}
 
 private suspend fun fetchNearbyMosques(lat: Double, lon: Double): List<MosqueItem> = withContext(Dispatchers.IO) {
     val rLat = (lat * 1000.0).roundToInt() / 1000.0
@@ -83,18 +122,49 @@ private suspend fun fetchNearbyMosques(lat: Double, lon: Double): List<MosqueIte
 
 @Composable fun MosquesScreen(p: Preferences, go: (String) -> Unit) {
     val ctx = LocalContext.current
-    val place = p.schedule().place
+    val schedule = remember(p) { p.schedule() }
+    val place = schedule.place
+    val now = clock()
+    val liveState = remember(schedule, now, p) {
+        resolveLiveNotifState(schedule, now, iqamaMinutesFor = { idx -> p.iqamaMinutes(idx) })
+    }
+    val minsToIqama: Int? = remember(liveState, now, p) {
+        when (liveState.mode) {
+            LiveNotifMode.IQAMA_COUNTDOWN -> (liveState.offsetMillis / 60_000L).toInt().coerceAtLeast(1)
+            LiveNotifMode.NEAR_ADHAN -> {
+                val adhanRemMin = (liveState.offsetMillis / 60_000L).toInt()
+                val iq = p.iqamaMinutes(liveState.prayerIndex).toInt().takeIf { it > 0 } ?: 15
+                adhanRemMin + iq
+            }
+            else -> null
+        }
+    }
+
     var reload by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(true) }
+    var fromCache by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var mosques by remember { mutableStateOf<List<MosqueItem>>(emptyList()) }
 
     LaunchedEffect(place.lat, place.lon, reload) {
-        loading = true
+        val cached = withContext(Dispatchers.IO) { loadCachedMosques(ctx, place.lat, place.lon) }
+        if (cached.isNotEmpty()) {
+            mosques = cached
+            fromCache = true
+        }
+        loading = cached.isEmpty() || reload > 0
         error = null
         runCatching { fetchNearbyMosques(place.lat, place.lon) }
-            .onSuccess { mosques = it; loading = false }
-            .onFailure { error = it.message ?: "network"; loading = false }
+            .onSuccess {
+                mosques = it
+                fromCache = false
+                loading = false
+                withContext(Dispatchers.IO) { saveCachedMosques(ctx, place.lat, place.lon, it) }
+            }
+            .onFailure {
+                loading = false
+                if (mosques.isEmpty()) error = it.message ?: "network"
+            }
     }
 
     val primaryCol = colors.primary
@@ -105,6 +175,29 @@ private suspend fun fetchNearbyMosques(lat: Double, lon: Double): List<MosqueIte
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             CityLine(place, go)
             TextButton({ reload++ }) { Text("تحديث") }
+        }
+
+        if (mosques.isNotEmpty() && minsToIqama != null) {
+            val nearest = mosques.first()
+            val canCatch = nearest.walkMinutes <= minsToIqama
+            Panel {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Icon(Icons.Outlined.DirectionsWalk, null, tint = if (canCatch) colors.primary else extras.warmFg)
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            if (canCatch) "تلحق جماعة ${prayerLabel(liveState.prayerIndex)} بإذن الله"
+                            else "أسرع للّحاق بجماعة ${prayerLabel(liveState.prayerIndex)}",
+                            style = fonts.titleSmall,
+                            color = if (canCatch) colors.primary else extras.warmFg
+                        )
+                        Text(
+                            "أقرب مسجد: ${nearest.name} · مشياً ~${nearest.walkMinutes} د · الإقامة بعد ~$minsToIqama د",
+                            style = fonts.bodySmall,
+                            color = colors.onSurfaceVariant
+                        )
+                    }
+                }
+            }
         }
 
         if (loading) {
@@ -134,7 +227,11 @@ private suspend fun fetchNearbyMosques(lat: Double, lon: Double): List<MosqueIte
                         drawCircle(primaryCol, 7.dp.toPx(), Offset(px, py))
                     }
                 }
-                Text("بيانات © OpenStreetMap · نطاق 3 كم", style = fonts.labelSmall, color = colors.onSurfaceVariant)
+                Text(
+                    if (fromCache) "بيانات محفوظة دون اتصال · © OpenStreetMap" else "بيانات © OpenStreetMap · نطاق 3 كم",
+                    style = fonts.labelSmall,
+                    color = colors.onSurfaceVariant
+                )
             }
 
             if (mosques.isEmpty()) {
@@ -148,16 +245,24 @@ private suspend fun fetchNearbyMosques(lat: Double, lon: Double): List<MosqueIte
                         } else {
                             amount((m.distanceKm * 10).roundToInt() / 10.0, "كم")
                         }
+                        val etaText = "$distText · مشياً ~${m.walkMinutes} د"
+                        val jamaahPill = when {
+                            minsToIqama == null -> "المسار"
+                            m.walkMinutes <= minsToIqama - 2 -> "تلحق الجماعة"
+                            m.walkMinutes <= minsToIqama + 3 -> "أسرع"
+                            else -> "المسار"
+                        }
+                        val highlightPill = minsToIqama != null && m.walkMinutes <= minsToIqama - 2
                         Item(
                             Icons.Outlined.AccountBalance,
                             m.name,
-                            distText,
+                            etaText,
                             click = {
                                 val uri = Uri.parse("geo:${m.lat},${m.lon}?q=${m.lat},${m.lon}(${Uri.encode(m.name)})")
                                 runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
                             }
                         ) {
-                            Pill("المسار")
+                            Pill(jamaahPill, highlightPill)
                         }
                     }
                 }

@@ -50,13 +50,60 @@ fun Preferences.voice(): Int {
         if (state.error) Text("تعذر التشغيل. تحقق من الاتصال.", color = colors.error)
         QuranText(v.text, riwaya = riwaya)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            TextButton({ command("speed") }) { Text(amount(state.speed, "×")) }
             IconButton({ command("prev") }) { Icon(Icons.Outlined.SkipPrevious, "السابق") }
             IconButton({ if (state.id == 0 || state.error) Audio.command(ctx, "play", id, p.voice(), riwaya = riwaya) else command("toggle") }) {
                 Icon(if (state.playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow, if (state.playing) "إيقاف مؤقت" else "استماع")
             }
             IconButton({ command("next") }) { Icon(Icons.Outlined.SkipNext, "التالي") }
             IconButton({ command("close") }) { Icon(Icons.Outlined.Close, "إيقاف") }
+        }
+        Action("تشغيل ${surahList[v.s - 1].name} من البداية", soft = true) {
+            Audio.command(ctx, "play", surahList[v.s - 1].start, p.voice(), riwaya = riwaya)
+        }
+        Panel {
+            Text("سرعة التلاوة", style = fonts.titleSmall)
+            val speeds = listOf(0.75f, 1.0f, 1.25f, 1.5f)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                speeds.forEach { spd ->
+                    val selected = kotlin.math.abs(state.speed - spd) < 0.05f
+                    FilterChip(
+                        selected = selected,
+                        onClick = { Audio.command(ctx, "speed", riwaya = riwaya, speedVal = spd) },
+                        label = { Text("${spd}×", style = fonts.labelSmall.tnum()) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+            val sleepRemMin = if (state.sleepUntilMs > System.currentTimeMillis()) {
+                ((state.sleepUntilMs - System.currentTimeMillis()) / 60_000L + 1L).toInt()
+            } else 0
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("مؤقت النوم", Modifier.weight(1f), style = fonts.titleSmall)
+                when {
+                    state.sleepAtEndOfSurah -> Pill("نهاية السورة", true)
+                    sleepRemMin > 0 -> Pill("بعد $sleepRemMin د", true)
+                }
+            }
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(
+                    0 to "إيقاف",
+                    15 to "15 د",
+                    30 to "30 د",
+                    60 to "60 د",
+                    -2 to "نهاية السورة"
+                ).forEach { (mins, lbl) ->
+                    val activeChip = when (mins) {
+                        0 -> !state.sleepAtEndOfSurah && sleepRemMin == 0
+                        -2 -> state.sleepAtEndOfSurah
+                        else -> sleepRemMin > 0 && sleepRemMin in (mins - 14)..mins
+                    }
+                    FilterChip(
+                        selected = activeChip,
+                        onClick = { Audio.command(ctx, "sleep", riwaya = riwaya, sleepMinutes = mins) },
+                        label = { Text(lbl, style = fonts.labelSmall) }
+                    )
+                }
+            }
         }
         Panel {
             Item(Icons.Outlined.Mic, "القارئ", voices[p.voice()].ar, { go("voices") })
