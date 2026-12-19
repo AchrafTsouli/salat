@@ -62,8 +62,8 @@ class LiveNotifTest {
     }
 
     @Test
-    fun swappedTimerSigns() {
-        assertEquals("+", liveNotifSign(countDown = true))
-        assertEquals("-", liveNotifSign(countDown = false))
+    fun timerSigns() {
+        assertEquals("-", liveNotifSign(countDown = true))
+        assertEquals("+", liveNotifSign(countDown = false))
     }
 }
