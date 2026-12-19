@@ -26,17 +26,17 @@ class LiveNotifTest {
         assertEquals(3, st.prayerIndex)
         assertTrue(st.countDown)
         assertEquals(Duration.ofMinutes(45).toMillis(), st.offsetMillis)
-        assertEquals(asr.minus(Duration.ofMinutes(15)), st.nextTransitionAt)
+        assertEquals(asr.minus(Duration.ofMinutes(30)), st.nextTransitionAt)
     }
 
     @Test
-    fun redNearAdhanWithin15Minutes() {
-        val now = asr.minus(Duration.ofMinutes(10))
+    fun redNearAdhanWithin30Minutes() {
+        val now = asr.minus(Duration.ofMinutes(25))
         val st = resolveLiveNotifState(schedule, now)
         assertEquals(LiveNotifMode.NEAR_ADHAN, st.mode)
         assertEquals(3, st.prayerIndex)
         assertTrue(st.countDown)
-        assertEquals(Duration.ofMinutes(10).toMillis(), st.offsetMillis)
+        assertEquals(Duration.ofMinutes(25).toMillis(), st.offsetMillis)
         assertEquals(asr, st.nextTransitionAt)
     }
 
@@ -58,7 +58,7 @@ class LiveNotifTest {
         assertEquals(LiveNotifMode.NORMAL, st.mode)
         assertEquals(4, st.prayerIndex)
         assertTrue(st.countDown)
-        assertEquals(maghrib.minus(Duration.ofMinutes(15)), st.nextTransitionAt)
+        assertEquals(maghrib.minus(Duration.ofMinutes(30)), st.nextTransitionAt)
     }
 
     @Test

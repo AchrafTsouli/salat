@@ -46,14 +46,14 @@ internal fun liveNotifSign(countDown: Boolean): String = if (countDown) "-" else
  * Resolves the exact live prayer notification state at [now]:
  * - [LiveNotifMode.AFTER_ADHAN]: for [afterMinutes] (30 min) after an obligatory prayer starts,
  *   displays `+ elapsed` counting UP for that prayer, then transitions to the next prayer.
- * - [LiveNotifMode.NEAR_ADHAN]: within [nearMinutes] (15 min) before the next prayer,
+ * - [LiveNotifMode.NEAR_ADHAN]: within [nearMinutes] (30 min) before the next prayer,
  *   displays `- remaining` counting DOWN on a full red notification card.
  * - [LiveNotifMode.NORMAL]: otherwise displays `- remaining` counting DOWN in normal color.
  */
 internal fun resolveLiveNotifState(
     schedule: Schedule,
     now: Instant,
-    nearMinutes: Long = 15L,
+    nearMinutes: Long = 30L,
     afterMinutes: Long = 30L
 ): LiveNotifState {
     val events = schedule.period(now).filter { it.first in prayers }
@@ -99,7 +99,7 @@ internal fun resolveLiveNotifState(
 }
 
 /**
- * Lightweight foreground service used during the 15-minute [LiveNotifMode.NEAR_ADHAN] window so
+ * Lightweight foreground service used during the 30-minute [LiveNotifMode.NEAR_ADHAN] window so
  * Android / Samsung One UI honors [NotificationCompat.Builder.setColorized] and paints the entire
  * notification card solid red edge-to-edge.
  */
@@ -291,7 +291,7 @@ object LivePrayerNotif {
             nm.notify(NOTIF_ID, notif)
         }
 
-        // Schedule exact next state transition (T-15min -> red card, T -> +countup, T+30min -> next prayer)
+        // Schedule exact next state transition (T-30min -> red card, T -> +countup, T+30min -> next prayer)
         val triggerAt = state.nextTransitionAt.toEpochMilli().coerceAtLeast(System.currentTimeMillis() + 5000L)
         val am = ctx.getSystemService(AlarmManager::class.java)
         runCatching {
