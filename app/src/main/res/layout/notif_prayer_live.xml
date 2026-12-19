@@ -5,7 +5,8 @@
     android:layout_height="wrap_content"
     android:layoutDirection="rtl"
     android:orientation="vertical"
-    android:paddingVertical="2dp">
+    android:paddingHorizontal="6dp"
+    android:paddingVertical="4dp">
 
     <TextView
         android:id="@+id/notif_meta"
@@ -30,7 +31,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:textAppearance="@style/TextAppearance.Compat.Notification.Title"
-            android:textSize="16sp"
+            android:textSize="17sp"
             android:textStyle="bold" />
 
         <TextView
@@ -40,7 +41,7 @@
             android:layout_marginStart="10dp"
             android:layout_marginEnd="3dp"
             android:textAppearance="@style/TextAppearance.Compat.Notification.Title"
-            android:textSize="16sp"
+            android:textSize="17sp"
             android:textStyle="bold" />
 
         <Chronometer
@@ -49,7 +50,7 @@
             android:layout_height="wrap_content"
             android:layoutDirection="ltr"
             android:textAppearance="@style/TextAppearance.Compat.Notification.Title"
-            android:textSize="16sp"
+            android:textSize="17sp"
             android:textStyle="bold" />
 
     </LinearLayout>

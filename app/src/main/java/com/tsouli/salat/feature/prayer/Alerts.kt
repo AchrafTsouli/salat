@@ -3,6 +3,7 @@ package com.tsouli.salat.feature
 import android.app.Activity
 import android.content.Intent
 import android.media.*
+import android.view.WindowManager
 import androidx.activity.compose.*
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
@@ -38,7 +39,9 @@ import kotlinx.coroutines.*
             @Suppress("DEPRECATION")
             activity.window.addFlags(0x00280000)
         }
+        activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         onDispose {
+            activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             if (android.os.Build.VERSION.SDK_INT >= 27) {
                 activity.setShowWhenLocked(false)
                 activity.setTurnScreenOn(false)

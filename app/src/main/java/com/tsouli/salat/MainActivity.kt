@@ -1,7 +1,9 @@
 package com.tsouli.salat
 
+import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.WindowManager
 import androidx.activity.*
 import androidx.activity.compose.setContent
 import androidx.compose.animation.*
@@ -53,14 +55,33 @@ class MainActivity : ComponentActivity() {
         return super.dispatchKeyEvent(event)
     }
 
+    private fun applyRingWindowFlags(enable: Boolean) {
+        if (Build.VERSION.SDK_INT >= 27) {
+            setShowWhenLocked(enable)
+            setTurnScreenOn(enable)
+        } else {
+            @Suppress("DEPRECATION")
+            val legacy = WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+            if (enable) window.addFlags(legacy) else window.clearFlags(legacy)
+        }
+        if (enable) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (intent.action == "ring" || AdhanService.playing.value != null) {
+            applyRingWindowFlags(true)
+        }
         intent.getStringExtra("route")?.takeIf { it.isNotEmpty() }?.let { pendingRoute.value = it }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (intent?.action == "ring" || AdhanService.playing.value != null) {
+            applyRingWindowFlags(true)
+        }
         intent?.getStringExtra("route")?.takeIf { it.isNotEmpty() }?.let { pendingRoute.value = it }
         enableEdgeToEdge()
         setContent {

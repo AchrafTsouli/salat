@@ -4,8 +4,11 @@ import android.app.*
 import android.content.*
 import android.content.pm.ServiceInfo
 import android.media.*
+import android.media.session.MediaSession
+import android.media.session.PlaybackState
 import android.net.Uri
 import android.os.*
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -63,16 +66,20 @@ val adhans = listOf(
     Adhan("imadi", R.raw.adhan_imadi, "أحمد العمادي", "Internet Archive · adhan.notifications"),
 )
 
+/** Returns the raw resource ID if [source] resolves to a bundled adhan, or null for system/file URIs. */
+fun adhanRawRes(source: String, i: Int): Int? = when {
+    source == "system" -> null
+    source.startsWith("raw:") -> (adhans.find { it.key == source.removePrefix("raw:") }
+        ?: if (i == 0) adhans[1] else adhans[0]).res
+    source.isEmpty() -> if (i == 0) R.raw.adhan_fajr_afasy else R.raw.adhan_makkah
+    else -> null
+}
+
 /** "" = default bundled adhan (Fajr one for Fajr), "system" = phone alarm tone, "raw:key" = bundled, else a file URI. */
 fun Context.adhanUri(source: String, i: Int): Uri {
     fun raw(res: Int) = Uri.parse("android.resource://$packageName/$res")
-    return when {
+    return adhanRawRes(source, i)?.let(::raw) ?: when {
         source == "system" -> RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-        source.startsWith("raw:") -> raw(
-            (adhans.find { it.key == source.removePrefix("raw:") }
-                ?: if (i == 0) adhans[1] else adhans[0]).res
-        )
-        source.isEmpty() -> raw(if (i == 0) R.raw.adhan_fajr_afasy else R.raw.adhan_makkah)
         else -> Uri.parse(source)
     }
 }
@@ -129,6 +136,7 @@ fun Context.notice(id: Int, title: String, body: String, persistent: Boolean = f
             .setContentTitle(title)
             .setContentText(body)
             .setOnlyAlertOnce(true)
+            .setGroup("salat_reminders")
             .setContentIntent(open(id, "open", route))
             .setOngoing(persistent)
             .setAutoCancel(!persistent)
@@ -176,6 +184,7 @@ object GoPray {
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setGroup("salat_gopray")
             .setContentTitle(prayerLabel(i))
             .setContentText(text)
             .setContentIntent(open)
@@ -234,6 +243,16 @@ class AlarmReceiver : BroadcastReceiver() {
     @Inject lateinit var db: SalatDb
     override fun onReceive(context: Context, intent: Intent) {
         val ctx = context.applicationContext
+        // Hold a partial wakelock across the async coroutine so the CPU never sleeps
+        // between AlarmReceiver returning and AdhanService acquiring its own wakelock.
+        val rxWake = runCatching {
+            ctx.getSystemService(PowerManager::class.java)
+                ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "salat:alarm_rx")
+                ?.apply {
+                    setReferenceCounted(false)
+                    acquire(30_000L)
+                }
+        }.getOrNull()
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
@@ -298,6 +317,7 @@ class AlarmReceiver : BroadcastReceiver() {
                 }
                 if (intent.action == Intent.ACTION_BOOT_COMPLETED) Silence.restore(ctx)
             } finally {
+                runCatching { if (rxWake?.isHeld == true) rxWake.release() }
                 pending.finish()
             }
         }
@@ -324,6 +344,7 @@ object Silence {
                 NotificationCompat.Builder(ctx, "Silence")
                     .setSmallIcon(android.R.drawable.ic_lock_silent_mode)
                     .setContentTitle("الوضع الصامت")
+                    .setGroup("salat_silence")
                     .addAction(0, "إعادة الصوت", ctx.event(911, 0, "unmute"))
                     .setOngoing(true)
                     .build()
@@ -355,12 +376,24 @@ class AdhanService : Service() {
     private var player: MediaPlayer? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var focusReq: AudioFocusRequest? = null
+    private var mediaSession: MediaSession? = null
     private var pendingSilencePrayer: Int = -1
     private var cachedPrefs: Preferences? = null
 
     private fun startFg(notification: Notification) {
         val type = if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0
         ServiceCompat.startForeground(this, PLAY, notification, type)
+    }
+
+    private fun setMediaDataSource(mp: MediaPlayer, source: String, i: Int) {
+        val rawRes = adhanRawRes(source, i)
+        if (rawRes != null) {
+            resources.openRawResourceFd(rawRes).use { afd ->
+                mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+            }
+        } else {
+            mp.setDataSource(this, adhanUri(source, i))
+        }
     }
 
     override fun onBind(intent: Intent?) = null
@@ -370,6 +403,14 @@ class AdhanService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        // Acquire CPU wakelock immediately so the device cannot sleep before playback starts.
+        if (wakeLock == null) {
+            wakeLock = getSystemService(PowerManager::class.java)
+                ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "salat:adhan")
+                ?.apply { setReferenceCounted(false) }
+        }
+        runCatching { wakeLock?.acquire(12 * 60 * 1000L) }
+
         val i = intent?.getIntExtra("i", 0) ?: 0
         val test = intent?.getBooleanExtra("test", false) == true
         pendingSilencePrayer = if (!test && intent?.getBooleanExtra("silenceAfter", false) == true) i else -1
@@ -378,16 +419,34 @@ class AdhanService : Service() {
         val open = open(PLAY, "ring")
         val initialTitle = if (test) "أذان · تجربة" else prayerLabel(i)
         val builder = NotificationCompat.Builder(this, "Adhan")
-            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setGroup("salat_adhan_standalone")
             .setSmallIcon(R.drawable.ic_notif_mosque)
             .setOngoing(true)
             .setContentIntent(open)
             .setFullScreenIntent(open, true)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentTitle(initialTitle)
             .addAction(0, "إيقاف", stop)
         startFg(builder.build())
         playing.value = Playing(i, test)
+
+        // Keep an active MediaSession so Android/One UI treats AdhanService as live media playback
+        // and never throttles or suspends audio when the screen sleeps.
+        runCatching {
+            if (mediaSession == null) {
+                mediaSession = MediaSession(this, "SalatAdhan").apply {
+                    isActive = true
+                }
+            }
+            mediaSession?.setPlaybackState(
+                PlaybackState.Builder()
+                    .setState(PlaybackState.STATE_PLAYING, 0L, 1f)
+                    .build()
+            )
+        }
 
         // Bring the full-screen Adhan page to the front even when the user is inside another app.
         runCatching {
@@ -402,14 +461,6 @@ class AdhanService : Service() {
             startActivity(launch)
         }
 
-        // Keep CPU awake while the adhan plays so screen-off never cuts playback.
-        if (wakeLock == null) {
-            wakeLock = getSystemService(PowerManager::class.java)
-                ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "salat:adhan")
-                ?.apply { setReferenceCounted(false) }
-        }
-        runCatching { wakeLock?.acquire(11 * 60 * 1000L) }
-
         val attrs = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_ALARM)
             .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
@@ -419,7 +470,9 @@ class AdhanService : Service() {
             focusReq?.let { am?.abandonAudioFocusRequest(it) }
             val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
                 .setAudioAttributes(attrs)
-                .setOnAudioFocusChangeListener {}
+                .setOnAudioFocusChangeListener {
+                    // Never pause or stop Adhan on transient focus changes; keep playing until the end.
+                }
                 .build()
             focusReq = req
             am?.requestAudioFocus(req)
@@ -427,27 +480,35 @@ class AdhanService : Service() {
 
         playJob?.cancel()
         playJob = scope.launch {
-            val p = store.data.first()
+            val p = withContext(Dispatchers.IO) { store.data.first() }
             cachedPrefs = p
             val source = p.value("sound$i")
-            val uri = adhanUri(source, i)
             val savedVol = (p.value("volume$i", "80").toFloatOrNull() ?: 80f).coerceIn(5f, 100f) / 100f
             val vol = if (test) savedVol.coerceAtLeast(0.55f) else savedVol
             val fade = !test && p.value("fade$i") == "true"
             runCatching {
                 player?.release()
                 player = MediaPlayer().also { mp ->
+                    var retriedDefault = false
+                    mp.isLooping = false
                     mp.setWakeMode(this@AdhanService, PowerManager.PARTIAL_WAKE_LOCK)
                     mp.setAudioAttributes(attrs)
-                    mp.setDataSource(this@AdhanService, uri)
-                    mp.setOnCompletionListener { stopSelf() }
-                    // A deleted phone file falls back to the bundled adhan instead of silence.
-                    mp.setOnErrorListener { _, _, _ ->
-                        if (source.isNotEmpty() && !test) {
+                    setMediaDataSource(mp, source, i)
+                    mp.setOnCompletionListener {
+                        Log.i("AdhanService", "Adhan completed naturally (prayer=$i, test=$test)")
+                        stopSelf()
+                    }
+                    // A deleted phone file or decode error falls back to the bundled adhan instead of silence.
+                    mp.setOnErrorListener { _, what, extra ->
+                        Log.w("AdhanService", "MediaPlayer error what=$what extra=$extra source=$source")
+                        if (!retriedDefault && source.isNotEmpty()) {
+                            retriedDefault = true
                             runCatching {
                                 mp.reset()
+                                mp.isLooping = false
+                                mp.setWakeMode(this@AdhanService, PowerManager.PARTIAL_WAKE_LOCK)
                                 mp.setAudioAttributes(attrs)
-                                mp.setDataSource(this@AdhanService, adhanUri("", i))
+                                setMediaDataSource(mp, "", i)
                                 mp.prepareAsync()
                             }.onFailure { stopSelf() }
                         } else stopSelf()
@@ -467,7 +528,10 @@ class AdhanService : Service() {
                     }
                     mp.prepareAsync()
                 }
-            }.onFailure { stopSelf() }
+            }.onFailure {
+                Log.e("AdhanService", "Failed to start Adhan playback", it)
+                stopSelf()
+            }
             // Play all the way to onCompletion (10 min safety cap only — never cut off early).
             delay(600000L)
             stopSelf(startId)
@@ -479,6 +543,11 @@ class AdhanService : Service() {
         scope.cancel()
         runCatching { player?.release() }
         player = null
+        runCatching {
+            mediaSession?.isActive = false
+            mediaSession?.release()
+        }
+        mediaSession = null
         runCatching { focusReq?.let { getSystemService(AudioManager::class.java)?.abandonAudioFocusRequest(it) } }
         focusReq = null
         runCatching { if (wakeLock?.isHeld == true) wakeLock?.release() }

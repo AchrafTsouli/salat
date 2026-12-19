@@ -3,6 +3,7 @@ package com.tsouli.salat
 import com.tsouli.engine.Schedule
 import com.tsouli.engine.cities
 import com.tsouli.salat.scheduling.LiveNotifMode
+import com.tsouli.salat.scheduling.liveNotifSign
 import com.tsouli.salat.scheduling.resolveLiveNotifState
 import java.time.Duration
 import java.time.LocalDate
@@ -58,5 +59,11 @@ class LiveNotifTest {
         assertEquals(4, st.prayerIndex)
         assertTrue(st.countDown)
         assertEquals(maghrib.minus(Duration.ofMinutes(15)), st.nextTransitionAt)
+    }
+
+    @Test
+    fun swappedTimerSigns() {
+        assertEquals("+", liveNotifSign(countDown = true))
+        assertEquals("-", liveNotifSign(countDown = false))
     }
 }
